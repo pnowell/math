@@ -6,7 +6,6 @@ tags:
   - geometry
   - game-math
   - mappings
-originalUrl: https://mathproofs.blogspot.com/2005/07/mapping-square-to-circle.html
 ---
 
 I wanted to come up with a nice way to map all the points in the square

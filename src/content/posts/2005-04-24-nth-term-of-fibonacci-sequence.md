@@ -1,12 +1,11 @@
 ---
 title: Nth Term of the Fibonacci Sequence
-date: 2005-04-24
+date: 2005-04-24T19:24:00Z
 summary: Deriving Binet's closed-form formula for the nth Fibonacci number using matrix diagonalization, eigenvalues, and eigenvectors.
 tags:
   - linear-algebra
   - number-theory
   - proofs
-originalUrl: https://mathproofs.blogspot.com/2005/04/nth-term-of-fibonacci-sequence.html
 ---
 
 I can't remember how I first found this proof — I think it might have been a homework assignment. Regardless, it's been one of my favorite proofs ever since, so I figured I should probably include it here. The object is to come up with a closed-form solution for the $n$th term of the Fibonacci sequence $f = \{0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, \ldots\}$ (I start with zero for the zeroth Fibonacci number, and one for the first, but you'll see that this method allows you to easily compute a Fibonacci-like sequence with any two initial values).

@@ -13,7 +13,7 @@
 \begin{document}
 \maketitle
 
-\href{http://mathproofs.blogspot.com/2013/06/framerate-independent-damping.html}{Previously} we talked about how to dampen a value to zero in a way that is independent of framerate.  This time we'll look into using a spring (specifically a critically damped spring) to achieve something similar but more flexible.
+\href{https://pnowell.github.io/math/posts/2013-06-26-framerate-independent-damping/}{Previously} we talked about how to dampen a value to zero in a way that is independent of framerate.  This time we'll look into using a spring (specifically a critically damped spring) to achieve something similar but more flexible.
 
 \tableofcontents
 \clearpage
@@ -41,7 +41,7 @@ And since $F = m a = m x''$, then
     \numberthis \label{SpringEquation}
 \end{align*}
 
-Then we can use our knowledge about differential equations to solve for $x$ (see the posts on linear homogeneous ODEs \href{http://mathproofs.blogspot.com/2013/07/homogeneous-linear-ode-basics-part-1.html}{part 1} and \href{http://mathproofs.blogspot.com/2013/07/homogeneous-linear-ode-basics-part-2.html}{part 2}).  Our characteristic equation is
+Then we can use our knowledge about differential equations to solve for $x$ (see the posts on linear homogeneous ODEs \href{https://pnowell.github.io/math/posts/2013-07-08-homogeneous-linear-ode-basics-part-1/}{part 1} and \href{https://pnowell.github.io/math/posts/2013-07-12-homogeneous-linear-ode-basics-part-2/}{part 2}).  Our characteristic equation is
 \begin{align*}
     0 &= m r^2 + \gamma r + k
 \end{align*}
@@ -213,7 +213,7 @@ Figure~\ref{BackwardStiffIter} shows the first few iterations of the same stiff 
 \FloatBarrier
 \section{Control}
 
-Now that we have figured out how to numerically integrate a critically damped spring such that we avoid any instability, it would be nice to have an intuitive way to set our constant $\omega$ without needing to just experiment with it until it ``looks right''.  Let's take a hint from the post about \href{http://mathproofs.blogspot.com/2013/06/framerate-independent-damping.html}{framerate independent damping} and attempt to find a similar way to specify our spring constant.  In that post we specified a scalar we wanted to apply to a value every second in order to decay that value toward zero.  Let's say that in this case, we want to specify the fraction of the original value remaining after a certain time period.  For example, if our initial position was 5.0, we might want it to decay to 1.0 after 3 seconds, which is to say, we want to have 20 percent of the original value remaining after 3 seconds.  In general we want to be able to say that we want $p$ percent of our initial value left after $s$ seconds.
+Now that we have figured out how to numerically integrate a critically damped spring such that we avoid any instability, it would be nice to have an intuitive way to set our constant $\omega$ without needing to just experiment with it until it ``looks right''.  Let's take a hint from the post about \href{https://pnowell.github.io/math/posts/2013-06-26-framerate-independent-damping/}{framerate independent damping} and attempt to find a similar way to specify our spring constant.  In that post we specified a scalar we wanted to apply to a value every second in order to decay that value toward zero.  Let's say that in this case, we want to specify the fraction of the original value remaining after a certain time period.  For example, if our initial position was 5.0, we might want it to decay to 1.0 after 3 seconds, which is to say, we want to have 20 percent of the original value remaining after 3 seconds.  In general we want to be able to say that we want $p$ percent of our initial value left after $s$ seconds.
 
 Using the solution to the spring motion equation we got in \eqref{GeneralSolution} and dividing it by the initial position to get the desired remaining percent, we get
 \begin{align*}
@@ -225,7 +225,7 @@ Since the remaining percent is dependent on our initial velocity, we'll simplify
 \begin{align*}
     p &= \left( 1 + \omega s \right) e^{-\omega s}
 \end{align*}
-Now we can see that solving for $\omega$ isn't easy, but we can use what's known as the \href{http://mathworld.wolfram.com/LambertW-Function.html}{Lambert W function} which is the inverse of the function
+Now we can see that solving for $\omega$ isn't easy, but we can use what's known as the \href{https://mathworld.wolfram.com/LambertW-Function.html}{Lambert W function} which is the inverse of the function
 \begin{align*}
     f(W) = W e^W
 \end{align*}

@@ -6,7 +6,6 @@ tags:
   - interpolation
   - calculus
   - game-math
-originalUrl: https://mathproofs.blogspot.com/2005/08/smooth-interpolation.html
 ---
 
 It is often useful when interpolating to accelerate into the interpolation and/or decelerate out of the interpolation. For example, an object moving from one place to another looks a little better if it accelerates from its stationary state into the move, and then slows down before stopping again. Here I'll talk about how to smooth out a linear interpolation as much (or as little) as you want.

@@ -6,7 +6,6 @@ tags:
   - game-math
   - smoothing
   - geometry
-originalUrl: https://mathproofs.blogspot.com/2005/06/smoothing-sequence-of-points-part-2.html
 ---
 
 This is the second part of a method to smooth out sequences of points such that they maintain their rough shape, but lose all the high-frequency noise. Refer to [Part 1](/math/posts/2005-06-12-smoothing-sequence-of-points-part-1/) for definitions and background.

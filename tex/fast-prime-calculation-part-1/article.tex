@@ -14,7 +14,7 @@ The Sieve of Eratosthenes}
 \begin{document}
 \maketitle
 
-When working on \href{https://projecteuler.net/}{Project Euler} problems, you quickly reach a point where you want a fast way to compute primes.  Note: I prefer to have my solutions compute a list of primes rather than loading a list of precomputed primes from a file, since I use my solutions as a test bed for my numerics library.  In this post, I'll outline a method similar to the \href{http://en.wikipedia.org/wiki/Sieve_of_Eratosthenes}{Sieve of Eratosthenes} and then in a later post I'll go over another iteration of this method that can work within a limited memory budget as well as giving it a significant speed up.
+When working on \href{https://projecteuler.net/}{Project Euler} problems, you quickly reach a point where you want a fast way to compute primes.  Note: I prefer to have my solutions compute a list of primes rather than loading a list of precomputed primes from a file, since I use my solutions as a test bed for my numerics library.  In this post, I'll outline a method similar to the \href{https://en.wikipedia.org/wiki/Sieve_of_Eratosthenes}{Sieve of Eratosthenes} and then in a later post I'll go over another iteration of this method that can work within a limited memory budget as well as giving it a significant speed up.
 
 \tableofcontents
 \clearpage
@@ -105,7 +105,7 @@ Here we'll show by induction that the number of offsets $k_n$ in a list generate
     k_n &= \prod\limits_{i=0}^{n}p_i - 1
 \end{align*}
 
-Before we start, let's establish one preliminary fact.  When you're dealing with the integers modulo a prime number $p$, you can take any number $a$ from 1 to $p-1$ and list its multiples (modulo $p$) out to $p \cdot a$, and you'll get all the numbers from 0 to $p - 1$ with no repetitions.  This is due to the fact that the set of integers modulo a prime is a \href{http://mathworld.wolfram.com/CyclicGroup.html}{simple cyclic group under addition}.  In particular, note that the last value generated is 0, because $p \cdot a$ is divisible by $p$.  In other words, if you list all the multiples up to $(p - 1) \cdot a$ then you'll get all the numbers from 1 to $p - 1$ (the same as the above statement with 0 excluded).
+Before we start, let's establish one preliminary fact.  When you're dealing with the integers modulo a prime number $p$, you can take any number $a$ from 1 to $p-1$ and list its multiples (modulo $p$) out to $p \cdot a$, and you'll get all the numbers from 0 to $p - 1$ with no repetitions.  This is due to the fact that the set of integers modulo a prime is a \href{https://mathworld.wolfram.com/CyclicGroup.html}{simple cyclic group under addition}.  In particular, note that the last value generated is 0, because $p \cdot a$ is divisible by $p$.  In other words, if you list all the multiples up to $(p - 1) \cdot a$ then you'll get all the numbers from 1 to $p - 1$ (the same as the above statement with 0 excluded).
 
 Getting back to our table and list of offsets, if we only have one prime $p_0$, then the table size is $p_0$ and the only number marked out will be $p_0$ itself.  So it would have $p_0 - 2$ offsets (each with a value of 1) before $p_0$ and then the final offset of 2 to loop back to the beginning giving a total of $p_0 - 1$ offsets.  This establishes the base case for our inductive proof.
 

@@ -6,7 +6,6 @@ tags:
   - trigonometry
   - geometry
   - proofs
-originalUrl: https://mathproofs.blogspot.com/2006/06/law-of-cosines.html
 ---
 
 This week I'd like to prove the Law of Cosines.

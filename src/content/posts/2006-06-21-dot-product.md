@@ -5,7 +5,6 @@ summary: Definition of the vector dot product and algebraic proofs of its square
 tags:
   - linear-algebra
   - vectors
-originalUrl: https://mathproofs.blogspot.com/2006/06/dot-product.html
 ---
 
 This week I just want to go over the definition of the dot product, and a few of its properties.

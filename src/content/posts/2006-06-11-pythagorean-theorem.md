@@ -5,7 +5,6 @@ summary: A step-by-step graphical presentation of Euclid's shearing proof of the
 tags:
   - geometry
   - proofs
-originalUrl: https://mathproofs.blogspot.com/2006/06/pythagorean-theorem.html
 ---
 
 After a long break from posting, I'm back with something a bit more fundamental. I'd like to offer a graphical version of [Euclid's proof](https://mathworld.wolfram.com/PythagoreanTheorem.html) of the Pythagorean Theorem (I'm just going to draw the shapes, rather than name them by their vertices).

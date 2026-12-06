@@ -7,7 +7,6 @@ tags:
   - vectors
   - trigonometry
   - proofs
-originalUrl: https://mathproofs.blogspot.com/2006/07/dot-product-and-cosine.html
 ---
 
 Next, we'll show that the dot product of two vectors is the product of their lengths and the cosine of the angle between them:

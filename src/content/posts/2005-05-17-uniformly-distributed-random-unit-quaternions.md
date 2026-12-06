@@ -7,7 +7,6 @@ tags:
   - geometry
   - quaternions
   - game-math
-originalUrl: https://mathproofs.blogspot.com/2005/05/uniformly-distributed-random-unit.html
 ---
 
 Okay, sorry it took me so long to get back to this problem, but I've been busy with getting ready for E3. So I finally have a solution for uniformly distributed unit quaternions (or 4-vectors, whatever you want to call them).

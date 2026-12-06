@@ -6,7 +6,6 @@ tags:
   - geometry
   - game-math
   - mappings
-originalUrl: https://mathproofs.blogspot.com/2005/07/mapping-cube-to-sphere.html
 ---
 
 After the [last post](/math/posts/2005-07-05-mapping-square-to-circle/), I got to thinking about how to come up with a mapping from the cube

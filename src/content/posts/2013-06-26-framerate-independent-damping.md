@@ -6,7 +6,6 @@ tags:
   - game-math
   - damping
 pdf: framerate-independent-damping.pdf
-originalUrl: https://mathproofs.blogspot.com/2013/06/framerate-independent-damping.html
 ---
 
 It's often the case that you find yourself wanting to take a value and decay it to zero over a short amount of time. The most obvious way to do this is to simply multiply the value by a fixed scalar every frame:

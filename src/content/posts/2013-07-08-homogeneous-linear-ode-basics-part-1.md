@@ -6,7 +6,6 @@ tags:
   - differential-equations
   - calculus
 pdf: homogeneous-linear-ode-basics-part-1.pdf
-originalUrl: https://mathproofs.blogspot.com/2013/07/homogeneous-linear-ode-basics-part-1.html
 ---
 
 ## Introduction and Definitions

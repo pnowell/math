@@ -47,23 +47,11 @@ const formatDate = (date: Date) =>
         )}
       </div>
 
-      {(post.data.pdf || post.data.originalUrl) && (
+      {post.data.pdf && (
         <div class="article-actions">
-          {post.data.pdf && (
-            <a class="pdf-btn" href={`${base}/pdfs/${post.data.pdf}`} target="_blank" rel="noopener">
-              ↓ View / Download PDF
-            </a>
-          )}
-          {post.data.originalUrl && (
-            <a
-              class="nav-pill"
-              href={post.data.originalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Original Blogger post ↗
-            </a>
-          )}
+          <a class="pdf-btn" href={`${base}/pdfs/${post.data.pdf}`} target="_blank" rel="noopener">
+            ↓ View / Download PDF
+          </a>
         </div>
       )}
     </header>

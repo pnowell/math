@@ -5,7 +5,6 @@ summary: Defining cosine and sine via similar right triangles and proving the fu
 tags:
   - trigonometry
   - geometry
-originalUrl: https://mathproofs.blogspot.com/2006/06/definition-of-cosine-and-sine.html
 ---
 
 In this post I'd just like to briefly give the definition of cosine and sine, and also show a simple property involving both of them.

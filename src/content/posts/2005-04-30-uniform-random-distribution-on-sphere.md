@@ -6,7 +6,6 @@ tags:
   - probability
   - geometry
   - game-math
-originalUrl: https://mathproofs.blogspot.com/2005/04/uniform-random-distribution-on-sphere.html
 ---
 
 Today we'll derive how to pick a uniformly distributed random point on the surface of a sphere (as well as on the surface of a 4-dimensional sphere — useful for picking random orientations by generating [random quaternions](/math/posts/2005-05-17-uniformly-distributed-random-unit-quaternions/)).

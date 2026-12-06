@@ -6,7 +6,6 @@ tags:
   - game-math
   - smoothing
   - geometry
-originalUrl: https://mathproofs.blogspot.com/2005/06/smoothing-sequence-of-points-part-1.html
 ---
 
 The problem came up of rendering a ribbon and making sure that the points used for the ribbon are nice and smooth. This list of points is generated from an animated object that moves and rotates quickly, and sampling the animation tends to give really jagged results. One solution is to evaluate the animation multiple times per frame to get extra samples to smooth the ribbon out. This seems a little costly, so I wanted to figure out if there was some way to smooth out the ribbon without having to do extra animation updates.

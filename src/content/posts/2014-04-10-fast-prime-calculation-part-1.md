@@ -7,7 +7,6 @@ tags:
   - algorithms
   - primes
 pdf: fast-prime-calculation-part-1.pdf
-originalUrl: https://mathproofs.blogspot.com/2014/04/fast-prime-calculation-part-1-sieve-of.html
 ---
 
 When working on [Project Euler](https://projecteuler.net/) problems, you quickly reach a point where you want a fast way to compute primes. Note: I prefer to have my solutions compute a list of primes rather than loading a list of precomputed primes from a file, since I use my solutions as a test bed for my numerics library. In this post, I'll outline a method similar to the [Sieve of Eratosthenes](https://en.wikipedia.org/wiki/Sieve_of_Eratosthenes) and then in a later post I'll go over another iteration of this method that can work within a limited memory budget as well as giving it a significant speed up.

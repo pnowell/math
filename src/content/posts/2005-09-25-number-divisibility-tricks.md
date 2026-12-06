@@ -5,7 +5,6 @@ summary: Explaining classic base-10 divisibility tests (for 2 through 15) using 
 tags:
   - number-theory
   - modular-arithmetic
-originalUrl: https://mathproofs.blogspot.com/2005/09/number-divisibility-tricks.html
 ---
 
 I didn't need these for anything I'm working on currently, but I thought it was interesting and I haven't had anything to write about in a while anyway. Also, these tricks assume the number is in base ten, although similar tricks can be devised for other bases (in case you want to do something with a number stored in binary, say).

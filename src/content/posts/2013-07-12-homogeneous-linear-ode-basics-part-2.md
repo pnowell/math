@@ -6,7 +6,6 @@ tags:
   - differential-equations
   - calculus
 pdf: homogeneous-linear-ode-basics-part-2.pdf
-originalUrl: https://mathproofs.blogspot.com/2013/07/homogeneous-linear-ode-basics-part-2.html
 ---
 
 [Last time](/math/posts/2013-07-08-homogeneous-linear-ode-basics-part-1/) we covered the steps necessary to get the general solution of a homogeneous linear ODE. This time we'll consider the case where some of the roots of the characteristic equation are complex.

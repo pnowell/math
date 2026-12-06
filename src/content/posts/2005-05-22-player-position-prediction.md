@@ -6,7 +6,6 @@ tags:
   - game-math
   - vectors
   - calculus
-originalUrl: https://mathproofs.blogspot.com/2005/05/player-position-prediction.html
 ---
 
 In this post I'll describe a simple way to predict where the player will be in a few moments. This method works well in the games I've worked on, and I would imagine this would work for any third-person game with a free camera.

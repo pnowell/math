@@ -1,12 +1,11 @@
 ---
 title: Trig Identities
-date: 2005-04-24
+date: 2005-04-24T16:36:00Z
 summary: Using Taylor series and Euler's formula to derive the angle-addition identities for cos(A + B) and sin(A + B) in one shot.
 tags:
   - trigonometry
   - calculus
   - complex-numbers
-originalUrl: https://mathproofs.blogspot.com/2005/04/trig-identities.html
 ---
 
 This is a simple trick that helps me remember a number of useful trig identities in one derivation. We'll derive formulas for both $\cos(A + B)$ and $\sin(A + B)$ at the same time. First we'll derive a useful relationship between the exponential function, sine, and cosine. The Taylor (Maclaurin) expansion of a function around $0$ is

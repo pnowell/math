@@ -9,7 +9,6 @@ const posts = defineCollection({
     summary: z.string(),
     tags: z.array(z.string()).default([]),
     pdf: z.string().optional(),
-    originalUrl: z.string().url().optional(),
     draft: z.boolean().default(false),
   }),
 });

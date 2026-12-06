@@ -7,7 +7,6 @@ tags:
   - damping
   - differential-equations
 pdf: critically-damped-spring-smoothing.pdf
-originalUrl: https://mathproofs.blogspot.com/2013/07/critically-damped-spring-smoothing.html
 ---
 
 [Previously](/math/posts/2013-06-26-framerate-independent-damping/) we talked about how to dampen a value to zero in a way that is independent of framerate. This time we'll look into using a spring (specifically a critically damped spring) to achieve something similar but more flexible.
