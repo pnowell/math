@@ -25,7 +25,7 @@ x &= c_0 e^{(a + bi)t} + c_1 e^{(a - bi)t} \\
 \end{aligned}
 $$
 
-using Euler's formula for the first step (covered in [Trig Identities](https://mathproofs.blogspot.com/2005/04/trig-identities.html)) and for the second step using the fact that $\cos(-x) = \cos(x)$ and $\sin(-x) = -\sin(x)$.
+using Euler's formula for the first step (covered in [Trig Identities](/math/posts/2005-04-24-trig-identities/)) and for the second step using the fact that $\cos(-x) = \cos(x)$ and $\sin(-x) = -\sin(x)$.
 
 If we want to keep our solutions limited to real valued functions, we can use this formula to generate two linearly independent real-valued solutions. If we let $c_0 = c_1 = \frac{1}{2}$, then it becomes
 
