@@ -9,6 +9,9 @@ tags:
 pdf: critically-damped-spring-smoothing.pdf
 ---
 
+import CriticallyDampedSpringDemo from '../../components/demos/CriticallyDampedSpringDemo.astro';
+
+
 [Previously](/math/posts/2013-06-26-framerate-independent-damping/) we talked about how to dampen a value to zero in a way that is independent of framerate. This time we'll look into using a spring (specifically a critically damped spring) to achieve something similar but more flexible.
 
 ## Spring Overview
@@ -293,3 +296,9 @@ $$
 where $G$ is the goal value (up until now we've assumed the goal was zero). It's also worth pointing out that our $x$ values could just as easily have been vectors if you want to do more than just smoothing out scalar values.
 
 This method of using a critically damped spring to smoothly approach a goal has been used elsewhere, but I was unable to find anyone that went into the kind of depth I wanted. I had also never seen anyone figure out a way to give the spring an intuitively controlled set of parameters, so hopefully this is useful for someone else looking for the same kind of information.
+
+## Interactive Demo
+
+Try adjusting $p$ (the remaining fraction after $s$ seconds) and $s$ below to see how the 2D backward-Euler critically damped spring filters out noise without overshooting. Hover over the canvas to take direct control of the target point with your cursor, and move outside to resume the automated noisy path.
+
+<CriticallyDampedSpringDemo />
