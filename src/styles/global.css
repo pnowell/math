@@ -290,10 +290,20 @@ a:hover {
 }
 
 .prose {
-  max-width: 74ch;
+  max-width: 100%;
   font-size: 1.03rem;
   line-height: 1.78;
   color: var(--text-secondary);
+}
+
+.prose > p,
+.prose > ul,
+.prose > ol,
+.prose > h2,
+.prose > h3,
+.prose > h4,
+.prose > blockquote {
+  max-width: 74ch;
 }
 
 .prose h2,
@@ -413,6 +423,10 @@ a:hover {
   overflow-y: hidden;
   padding: 0.35rem 0;
   margin: 1.25rem 0;
+}
+
+.katex-display > .katex {
+  font-size: 1.12em;
 }
 
 .katex {
