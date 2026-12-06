@@ -1,0 +1,13 @@
+# Dependencies & build output
+node_modules/
+dist/
+.astro/
+
+# Local Blogger preservation snapshot (used during migration only)
+_archive/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vs/
+*.log

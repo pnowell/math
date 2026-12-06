@@ -1,0 +1,89 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = 'Math proofs, derivations, and interactive notes by Phil Nowell.',
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+    <title>{title}</title>
+    <script is:inline>
+      (() => {
+        const stored = localStorage.getItem('math-theme');
+        const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+        const theme = stored || (prefersLight ? 'light' : 'dark');
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-nav">
+        <div class="brand-group">
+          <a class="brand-link" href={`${base}/`}>
+            <img class="brand-icon" src={`${base}/favicon.svg`} alt="" width="32" height="32" />
+            <span>Math Proofs</span>
+          </a>
+        </div>
+        <nav class="nav-actions" aria-label="Site navigation">
+          <a class="nav-pill" href="https://pnowell.github.io/">Home</a>
+          <button
+            id="theme-toggle"
+            class="nav-pill"
+            type="button"
+            aria-label="Toggle color theme"
+          >
+            <span id="theme-label">Light</span>
+          </button>
+        </nav>
+      </header>
+
+      <main>
+        <slot />
+      </main>
+
+      <footer class="site-footer">
+        <span>Phil Nowell — Math Proofs &amp; Derivations</span>
+        <span>
+          <a href="https://github.com/pnowell/math" rel="noopener noreferrer" target="_blank">
+            Source on GitHub
+          </a>
+        </span>
+      </footer>
+    </div>
+
+    <script is:inline>
+      (() => {
+        const btn = document.getElementById('theme-toggle');
+        const label = document.getElementById('theme-label');
+        const sync = () => {
+          const isDark = document.documentElement.dataset.theme !== 'light';
+          if (label) label.textContent = isDark ? '☀ Light' : '☾ Dark';
+        };
+        sync();
+        btn?.addEventListener('click', () => {
+          const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+          document.documentElement.dataset.theme = next;
+          localStorage.setItem('math-theme', next);
+          sync();
+        });
+      })();
+    </script>
+  </body>
+</html>

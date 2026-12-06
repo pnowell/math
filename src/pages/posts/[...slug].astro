@@ -1,0 +1,90 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+  );
+
+  return posts.map((post, index) => ({
+    params: { slug: post.id },
+    props: {
+      post,
+      newerPost: index > 0 ? posts[index - 1] : null,
+      olderPost: index < posts.length - 1 ? posts[index + 1] : null,
+    },
+  }));
+}
+
+const { post, newerPost, olderPost } = Astro.props;
+const { Content } = await render(post);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const formatDate = (date: Date) =>
+  date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+---
+
+<BaseLayout title={`${post.data.title} — Math Proofs`} description={post.data.summary}>
+  <article>
+    <header class="article-header">
+      <h1>{post.data.title}</h1>
+      <div class="article-meta">
+        <time datetime={post.data.date.toISOString().slice(0, 10)}>
+          {formatDate(post.data.date)}
+        </time>
+        {post.data.tags.length > 0 && (
+          <span class="tag-list">
+            {post.data.tags.map((tag) => (
+              <span class="tag">{tag}</span>
+            ))}
+          </span>
+        )}
+      </div>
+
+      {(post.data.pdf || post.data.originalUrl) && (
+        <div class="article-actions">
+          {post.data.pdf && (
+            <a class="pdf-btn" href={`${base}/pdfs/${post.data.pdf}`} target="_blank" rel="noopener">
+              ↓ View / Download PDF
+            </a>
+          )}
+          {post.data.originalUrl && (
+            <a
+              class="nav-pill"
+              href={post.data.originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Original Blogger post ↗
+            </a>
+          )}
+        </div>
+      )}
+    </header>
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    {(olderPost || newerPost) && (
+      <nav class="post-nav" aria-label="Post navigation">
+        <div>
+          {olderPost && (
+            <a href={`${base}/posts/${olderPost.id}/`}>← {olderPost.data.title}</a>
+          )}
+        </div>
+        <div>
+          {newerPost && (
+            <a href={`${base}/posts/${newerPost.id}/`}>{newerPost.data.title} →</a>
+          )}
+        </div>
+      </nav>
+    )}
+  </article>
+</BaseLayout>

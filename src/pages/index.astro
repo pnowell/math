@@ -1,0 +1,57 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const formatDate = (date: Date) =>
+  date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+---
+
+<BaseLayout title="Math Proofs — Phil Nowell">
+  <section class="hero">
+    <h1>Math Proofs &amp; Derivations</h1>
+    <p>
+      Notes, proofs, and game-math derivations migrated from
+      <a href="https://mathproofs.blogspot.com/" rel="noopener noreferrer" target="_blank">
+        mathproofs.blogspot.com
+      </a>
+      — with native LaTeX math, crisp vector diagrams, and downloadable PDFs.
+    </p>
+  </section>
+
+  <ul class="post-list">
+    {
+      posts.map((post) => (
+        <li>
+          <a class="post-card" href={`${base}/posts/${post.id}/`}>
+            <div class="post-card-meta">
+              <time datetime={post.data.date.toISOString().slice(0, 10)}>
+                {formatDate(post.data.date)}
+              </time>
+              {post.data.pdf && <span class="tag">PDF</span>}
+              {post.data.tags.length > 0 && (
+                <span class="tag-list">
+                  {post.data.tags.map((tag) => (
+                    <span class="tag">{tag}</span>
+                  ))}
+                </span>
+              )}
+            </div>
+            <h2>{post.data.title}</h2>
+            <p>{post.data.summary}</p>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</BaseLayout>
