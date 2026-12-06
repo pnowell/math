@@ -55,4 +55,4 @@ $$
 
 So we can see that the formula $s(\Delta t) = d^{\Delta t}$ has the desired effect of decaying our value by the scalar $d$ every second.
 
-This approach is fairly limited in its usefulness, so next time we'll look at using a critically damped spring model to do something similar.
+This approach is fairly limited in its usefulness, so next time we'll look at using a [critically damped spring model](/math/posts/2013-07-22-critically-damped-spring-smoothing/) to do something similar.
