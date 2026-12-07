@@ -1,0 +1,63 @@
+---
+title: Pythagorean Theorem
+date: 2006-06-11
+summary: A step-by-step graphical and interactive presentation of Euclid's shearing proof of the Pythagorean Theorem.
+tags:
+  - geometry
+  - proofs
+---
+
+import ShearingDemo from '../../components/demos/ShearingDemo.astro';
+import PythagoreanProofFigure from '../../components/demos/PythagoreanProofFigure.astro';
+
+After a long break from posting, I'm back with something a bit more fundamental. I'd like to offer a graphical version of [Euclid's proof](https://mathworld.wolfram.com/PythagoreanTheorem.html) of the Pythagorean Theorem (I'm just going to draw the shapes, rather than name them by their vertices).
+
+First, though, we need to make sure that you're comfortable with the fact that shearing a shape doesn't change its area. In the following diagram, I've shown that shearing a rectangle doesn't change its area, because you can get the same shape by chopping off a triangle from one side of the rectangle and putting it on the other side.
+
+<ShearingDemo />
+
+So you can see that if shearing a parallelogram maintains its area, shearing any triangle (since a triangle is just half of a parallelogram) should maintain its area as well.
+
+Now, we'll move on to the Pythagorean Theorem. We'll take an arbitrary right triangle and attach squares to each of the sides.
+
+<PythagoreanProofFigure mode="squares" caption="Right triangle with squares attached to sides a, b, and c" />
+
+Now, we'll show that the **$c$** square has the area of both the **$a$** square and the **$b$** square. We'll accomplish this by showing that, in the following diagram, the two blue rectangles have the same area, and the two green rectangles have the same area as well.
+
+<PythagoreanProofFigure mode="colored-regions" caption="Matching blue and green regions of equal area" />
+
+First, notice that these two triangles (in the following diagram) are identical — one is simply a 90° rotation of the other — and so they have the same area.
+
+<PythagoreanProofFigure mode="blue-congruent" caption="Rotating 90° shows the two triangles are congruent" />
+
+Now shear the first triangle so that it becomes half of the **$a$** square, and shear the second triangle so that it becomes half of the left portion of the **$c$** square. Since both started with the same area and shearing preserves area, the two resulting triangles still have equal area.
+
+<PythagoreanProofFigure mode="blue-shear-pair" caption="Shearing both congruent triangles simultaneously" />
+
+And since the two brown triangles have equal area, the two blue rectangles must have the same area as well (since they each have twice the area of one of the brown triangles).
+
+<PythagoreanProofFigure mode="blue-equal" caption="Equal-area blue regions" />
+
+Now, we will use the same logic on another pair of identical triangles.
+
+<PythagoreanProofFigure mode="green-congruent" caption="Rotating 90° shows the second pair of triangles are congruent" />
+
+Shear the first triangle so that it becomes half of the **$b$** square, and shear the second triangle so that it becomes half of the right portion of the **$c$** square.
+
+<PythagoreanProofFigure mode="green-shear-pair" caption="Shearing both congruent triangles simultaneously" />
+
+And since these two triangles have equal area, the two green rectangles must have the same area as well.
+
+<PythagoreanProofFigure mode="green-equal" caption="Equal-area green regions" />
+
+And so the **$c$** square has an area equal to the sum of the areas of the **$a$** square and the **$b$** square. In other words:
+
+$$
+c^2 = a^2 + b^2
+$$
+
+## Try It Yourself
+
+Drag the blue right-angle vertex along the semicircle to reshape the right triangle to any proportions, and scrub or play through the full proof to watch the shearing and rotation steps hold for every right triangle:
+
+<PythagoreanProofFigure mode="interactive" />

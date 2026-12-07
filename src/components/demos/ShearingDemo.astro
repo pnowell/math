@@ -1,0 +1,254 @@
+---
+---
+
+<div class="demo-card" data-shearing-demo>
+  <div class="demo-header">
+    <span class="demo-title">Shearing Preserves Area</span>
+    <span class="demo-badge">Drag slider or watch animation</span>
+  </div>
+
+  <div class="demo-canvas-wrap" style="aspect-ratio: 16 / 8.5; min-height: 220px; max-height: 320px; cursor: default;" data-shear-wrap>
+    <canvas data-shear-canvas aria-label="Animated demonstration that shearing a rectangle or triangle preserves its area"></canvas>
+  </div>
+
+  <div class="demo-controls">
+    <label class="demo-control">
+      <span class="demo-control-label">
+        <span><strong>Shear</strong> amount</span>
+        <span class="demo-control-value" data-shear-val>0%</span>
+      </span>
+      <input type="range" min="0" max="1" step="0.005" value="0" data-shear-slider />
+    </label>
+    <div style="display: flex; justify-content: flex-end; align-items: center;">
+      <button type="button" class="nav-pill" data-shear-play>Pause</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { easeInOutCubic, pingPongPause } from '../../lib/pythagoreanProof';
+
+  function initShearingDemo(root: HTMLElement) {
+    const wrap = root.querySelector<HTMLElement>('[data-shear-wrap]');
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-shear-canvas]');
+    const slider = root.querySelector<HTMLInputElement>('[data-shear-slider]');
+    const valEl = root.querySelector<HTMLElement>('[data-shear-val]');
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-shear-play]');
+
+    if (!wrap || !canvas || !slider || !playBtn) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 600;
+    let height = 280;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let playing = true;
+    let elapsed = 0;
+    let shear = 0;
+
+    function resize() {
+      const rect = wrap!.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * dpr);
+      canvas!.height = Math.round(height * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function draw() {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      const bg = isLight ? '#ffffff' : '#0d1526';
+      const stroke = isLight ? '#1e293b' : '#cbd5e1';
+      const muted = isLight ? '#64748b' : '#94a3b8';
+      const fillMain = isLight ? 'rgba(99, 102, 241, 0.22)' : 'rgba(129, 140, 248, 0.25)';
+      const fillCut = isLight ? 'rgba(217, 119, 6, 0.34)' : 'rgba(251, 191, 36, 0.35)';
+      const cutStroke = isLight ? '#b45309' : '#fbbf24';
+      const guide = isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(148, 163, 184, 0.22)';
+
+      ctx!.fillStyle = bg;
+      ctx!.fillRect(0, 0, width, height);
+
+      const boxW = Math.min(width * 0.32, 180);
+      const boxH = Math.min(height * 0.28, 76);
+      const maxShift = boxW * 0.45;
+      const shift = shear * maxShift;
+
+      const leftX = (width - (boxW + maxShift)) * 0.5;
+      const topRowY = height * 0.15;
+      const botRowY = height * 0.57;
+
+      // Helper for dashed guide tracks
+      const drawTrack = (y: number) => {
+        ctx!.save();
+        ctx!.strokeStyle = guide;
+        ctx!.lineWidth = 1;
+        ctx!.setLineDash([4, 4]);
+        ctx!.beginPath();
+        ctx!.moveTo(leftX - 24, y);
+        ctx!.lineTo(leftX + boxW + maxShift + 24, y);
+        ctx!.stroke();
+        ctx!.restore();
+      };
+
+      // --- TOP ROW: Rectangle -> Parallelogram (showing cut-and-slide triangle) ---
+      drawTrack(topRowY);
+      drawTrack(topRowY + boxH);
+
+      // Ghost original rectangle outline
+      ctx!.save();
+      ctx!.strokeStyle = guide;
+      ctx!.lineWidth = 1.25;
+      ctx!.setLineDash([4, 4]);
+      ctx!.strokeRect(leftX, topRowY, boxW, boxH);
+      ctx!.restore();
+
+      // Main trapezoid remaining inside original rectangle
+      ctx!.beginPath();
+      ctx!.moveTo(leftX + shift, topRowY);
+      ctx!.lineTo(leftX + boxW, topRowY);
+      ctx!.lineTo(leftX + boxW, topRowY + boxH);
+      ctx!.lineTo(leftX, topRowY + boxH);
+      ctx!.closePath();
+      ctx!.fillStyle = fillMain;
+      ctx!.fill();
+
+      // The "sliced off" triangle now placed on the right side
+      if (shift > 0.5) {
+        ctx!.beginPath();
+        ctx!.moveTo(leftX + boxW, topRowY);
+        ctx!.lineTo(leftX + boxW + shift, topRowY);
+        ctx!.lineTo(leftX + boxW, topRowY + boxH);
+        ctx!.closePath();
+        ctx!.fillStyle = fillCut;
+        ctx!.fill();
+        ctx!.strokeStyle = cutStroke;
+        ctx!.lineWidth = 1.4;
+        ctx!.stroke();
+
+        // Subtle ghost of where that triangle came from on the left
+        ctx!.save();
+        ctx!.strokeStyle = cutStroke;
+        ctx!.globalAlpha = 0.45;
+        ctx!.setLineDash([3, 3]);
+        ctx!.beginPath();
+        ctx!.moveTo(leftX, topRowY);
+        ctx!.lineTo(leftX + shift, topRowY);
+        ctx!.lineTo(leftX, topRowY + boxH);
+        ctx!.closePath();
+        ctx!.stroke();
+        ctx!.restore();
+      }
+
+      // Crisp parallelogram outer outline
+      ctx!.beginPath();
+      ctx!.moveTo(leftX + shift, topRowY);
+      ctx!.lineTo(leftX + boxW + shift, topRowY);
+      ctx!.lineTo(leftX + boxW, topRowY + boxH);
+      ctx!.lineTo(leftX, topRowY + boxH);
+      ctx!.closePath();
+      ctx!.strokeStyle = stroke;
+      ctx!.lineWidth = 1.75;
+      ctx!.stroke();
+
+      // --- BOTTOM ROW: Half-triangle shearing along the parallel top line ---
+      drawTrack(botRowY);
+      drawTrack(botRowY + boxH);
+
+      // Outer parallelogram outline (light)
+      ctx!.beginPath();
+      ctx!.moveTo(leftX + shift, botRowY);
+      ctx!.lineTo(leftX + boxW + shift, botRowY);
+      ctx!.lineTo(leftX + boxW, botRowY + boxH);
+      ctx!.lineTo(leftX, botRowY + boxH);
+      ctx!.closePath();
+      ctx!.strokeStyle = guide;
+      ctx!.lineWidth = 1.25;
+      ctx!.stroke();
+
+      // Shaded lower triangle (fixed base on bottom, apex sliding horizontally on top line)
+      ctx!.beginPath();
+      ctx!.moveTo(leftX, botRowY + boxH);
+      ctx!.lineTo(leftX + boxW, botRowY + boxH);
+      ctx!.lineTo(leftX + shift, botRowY);
+      ctx!.closePath();
+      ctx!.fillStyle = fillMain;
+      ctx!.fill();
+      ctx!.strokeStyle = stroke;
+      ctx!.lineWidth = 1.75;
+      ctx!.stroke();
+
+      // Labels
+      ctx!.fillStyle = muted;
+      ctx!.font = '500 12px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+      ctx!.textAlign = 'left';
+      ctx!.fillText('Rectangle → Parallelogram (same area)', leftX, topRowY - 10);
+      ctx!.fillText('Half of parallelogram = Triangle (same base & height → same area)', leftX, botRowY - 10);
+    }
+
+    function syncUI() {
+      slider!.value = shear.toFixed(3);
+      if (valEl) valEl.textContent = `${Math.round(shear * 100)}%`;
+      playBtn!.textContent = playing ? 'Pause' : 'Play';
+    }
+
+    slider.addEventListener('input', () => {
+      playing = false;
+      shear = parseFloat(slider.value);
+      syncUI();
+      draw();
+    });
+
+    playBtn.addEventListener('click', () => {
+      playing = !playing;
+      syncUI();
+    });
+
+    let rafId = 0;
+    let lastTs = 0;
+    let visible = true;
+
+    function loop(ts: number) {
+      if (!visible) {
+        rafId = 0;
+        return;
+      }
+      if (lastTs === 0) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+      if (playing) {
+        elapsed += dt;
+        shear = pingPongPause(elapsed, 4.6);
+        syncUI();
+        draw();
+      }
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+        if (visible && !rafId) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(root);
+
+    const mo = new MutationObserver(draw);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    resize();
+    syncUI();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-shearing-demo]').forEach(initShearingDemo);
+</script>

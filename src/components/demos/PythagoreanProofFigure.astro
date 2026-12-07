@@ -1,0 +1,352 @@
+---
+import type { ProofMode } from '../../lib/pythagoreanProof';
+
+interface Props {
+  mode: ProofMode;
+  caption?: string;
+}
+
+const { mode, caption } = Astro.props;
+const isInteractive = mode === 'interactive';
+const isPair = mode === 'blue-shear-pair' || mode === 'green-shear-pair';
+const isAnimatedStep =
+  mode === 'blue-congruent' ||
+  mode === 'blue-shear-a' ||
+  mode === 'blue-shear-c' ||
+  mode === 'blue-shear-pair' ||
+  mode === 'green-congruent' ||
+  mode === 'green-shear-b' ||
+  mode === 'green-shear-c' ||
+  mode === 'green-shear-pair';
+---
+
+<div
+  class:list={['demo-card', !isInteractive && !isPair && 'pyth-inline-card', isPair && 'pyth-pair-card']}
+  data-pyth-figure
+  data-mode={mode}
+>
+  {isInteractive && (
+    <div class="demo-header">
+      <span class="demo-title">Interactive Euclid's Proof Explorer</span>
+      <span class="demo-badge" data-pyth-badge>Drag the blue vertex along the semicircle</span>
+    </div>
+  )}
+
+  <div
+    class="demo-canvas-wrap"
+    style={
+      isInteractive
+        ? 'aspect-ratio: 4 / 3.4; min-height: 340px; max-height: 520px; cursor: default;'
+        : isPair
+          ? 'aspect-ratio: 16 / 7.5; min-height: 240px; max-height: 380px; cursor: default;'
+          : 'aspect-ratio: 4 / 3.2; min-height: 240px; max-height: 360px; cursor: default;'
+    }
+    data-pyth-wrap
+  >
+    <canvas data-pyth-canvas aria-label={caption || `Pythagorean theorem proof diagram (${mode})`}></canvas>
+  </div>
+
+  {isAnimatedStep && (
+    <div class="demo-controls pyth-step-controls">
+      <label class="demo-control">
+        <span class="demo-control-label">
+          <span>{caption || 'Step animation'}</span>
+          <span class="demo-control-value" data-pyth-pct>0%</span>
+        </span>
+        <input type="range" min="0" max="1" step="0.005" value="0" data-pyth-slider />
+      </label>
+      <div style="display: flex; justify-content: flex-end; align-items: center;">
+        <button type="button" class="nav-pill" data-pyth-play>Pause</button>
+      </div>
+    </div>
+  )}
+
+  {isInteractive && (
+    <>
+      <div class="demo-controls">
+        <label class="demo-control">
+          <span class="demo-control-label">
+            <span><strong>Proof progress</strong></span>
+            <span class="demo-control-value" data-pyth-pct>0%</span>
+          </span>
+          <input type="range" min="0" max="1" step="0.002" value="0" data-pyth-slider />
+        </label>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: flex-end; align-items: center;">
+          <button type="button" class="nav-pill" data-pyth-play>Pause</button>
+          <button type="button" class="nav-pill" data-pyth-jump="0">Blue (a²)</button>
+          <button type="button" class="nav-pill" data-pyth-jump="0.5">Green (b²)</button>
+          <button type="button" class="nav-pill" data-pyth-jump="1">Result</button>
+        </div>
+      </div>
+
+      <div class="demo-readout">
+        <span data-pyth-stage>Blue (a²): Shearing half of a² along the parallel line</span>
+        <code data-pyth-areas>a² + b² = c²</code>
+      </div>
+    </>
+  )}
+</div>
+
+<style>
+  .pyth-inline-card {
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .pyth-pair-card {
+    max-width: 780px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .pyth-step-controls {
+    padding: 0.7rem 1rem;
+    grid-template-columns: 1fr auto;
+    gap: 0.75rem;
+  }
+</style>
+
+<script>
+  import {
+    interactiveStageCaption,
+    pingPongPause,
+    renderPythagoreanProof,
+    type ProofMode,
+  } from '../../lib/pythagoreanProof';
+
+  // Classic proportions matching the original post (~a=0.48, b=0.88, c=1)
+  const DEFAULT_ALPHA = 0.68 * Math.PI;
+  const MIN_ALPHA = 0.18 * Math.PI;
+  const MAX_ALPHA = 0.82 * Math.PI;
+
+  function initPythFigure(root: HTMLElement) {
+    const mode = (root.dataset.mode || 'squares') as ProofMode;
+    const wrap = root.querySelector<HTMLElement>('[data-pyth-wrap]');
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-pyth-canvas]');
+    const slider = root.querySelector<HTMLInputElement>('[data-pyth-slider]');
+    const pctEl = root.querySelector<HTMLElement>('[data-pyth-pct]');
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-pyth-play]');
+    const stageEl = root.querySelector<HTMLElement>('[data-pyth-stage]');
+    const areasEl = root.querySelector<HTMLElement>('[data-pyth-areas]');
+    const jumpBtns = root.querySelectorAll<HTMLButtonElement>('[data-pyth-jump]');
+
+    if (!wrap || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const isInteractive = mode === 'interactive';
+    const isAnimatedStep =
+      mode === 'blue-congruent' ||
+      mode === 'blue-shear-a' ||
+      mode === 'blue-shear-c' ||
+      mode === 'blue-shear-pair' ||
+      mode === 'green-congruent' ||
+      mode === 'green-shear-b' ||
+      mode === 'green-shear-c' ||
+      mode === 'green-shear-pair';
+    const hasAnimation = isInteractive || isAnimatedStep;
+
+    let width = 480;
+    let height = 380;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let alpha = DEFAULT_ALPHA;
+    let t = 0;
+    let elapsed = 0;
+    let playing = hasAnimation;
+    let draggingHandle = false;
+    let hoveringHandle = false;
+    let lastHandleScreen = { x: 0, y: 0 };
+    let lastViewport = { toWorld: (x: number, y: number) => ({ x, y }) };
+
+    function resize() {
+      const rect = wrap!.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * dpr);
+      canvas!.height = Math.round(height * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function syncUI() {
+      if (slider) slider.value = t.toFixed(3);
+      if (pctEl) pctEl.textContent = `${Math.round(t * 100)}%`;
+      if (playBtn) playBtn.textContent = playing ? 'Pause' : 'Play';
+      if (stageEl && isInteractive) {
+        stageEl.textContent = interactiveStageCaption(t);
+      }
+    }
+
+    function draw() {
+      const { vp, geom } = renderPythagoreanProof(ctx!, width, height, {
+        mode,
+        alpha,
+        t,
+        showHandle: isInteractive,
+        handleActive: draggingHandle || hoveringHandle,
+      });
+      lastViewport = vp;
+      lastHandleScreen = vp.toScreen(geom.C);
+
+      if (areasEl && isInteractive) {
+        // Express with c = 10 for friendly, intuitive area numbers (c^2 = 100)
+        const a2 = geom.a * geom.a * 100;
+        const b2 = geom.b * geom.b * 100;
+        areasEl.textContent = `a² (${a2.toFixed(1)}) + b² (${b2.toFixed(1)}) = c² (100.0)`;
+      }
+    }
+
+    if (slider) {
+      slider.addEventListener('input', () => {
+        playing = false;
+        t = parseFloat(slider.value);
+        syncUI();
+        draw();
+      });
+    }
+
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        playing = !playing;
+        if (playing && isInteractive && t >= 0.995) {
+          t = 0;
+        }
+        syncUI();
+      });
+    }
+
+    jumpBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = parseFloat(btn.dataset.pythJump || '0');
+        t = target;
+        playing = target < 0.99;
+        syncUI();
+        draw();
+      });
+    });
+
+    if (isInteractive) {
+      const updateAlphaFromPointer = (e: PointerEvent) => {
+        const rect = canvas!.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const w = lastViewport.toWorld(px, py);
+        // Project onto upper semicircle (y <= 0): angle from +x axis
+        let ang = Math.atan2(-Math.min(w.y, -0.02), w.x);
+        ang = Math.min(Math.max(ang, MIN_ALPHA), MAX_ALPHA);
+        alpha = ang;
+        draw();
+      };
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const rect = canvas!.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const dist = Math.hypot(px - lastHandleScreen.x, py - lastHandleScreen.y);
+        if (dist <= 30) {
+          draggingHandle = true;
+          canvas!.setPointerCapture(e.pointerId);
+          canvas!.style.cursor = 'grabbing';
+          updateAlphaFromPointer(e);
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (draggingHandle) {
+          updateAlphaFromPointer(e);
+          return;
+        }
+        const rect = canvas!.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const near = Math.hypot(px - lastHandleScreen.x, py - lastHandleScreen.y) <= 24;
+        if (near !== hoveringHandle) {
+          hoveringHandle = near;
+          canvas!.style.cursor = near ? 'grab' : 'default';
+          draw();
+        }
+      });
+
+      const endDrag = () => {
+        if (!draggingHandle) return;
+        draggingHandle = false;
+        canvas!.style.cursor = hoveringHandle ? 'grab' : 'default';
+        draw();
+      };
+
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+      canvas.addEventListener('pointerleave', () => {
+        if (!draggingHandle && hoveringHandle) {
+          hoveringHandle = false;
+          canvas!.style.cursor = 'default';
+          draw();
+        }
+      });
+    }
+
+    let rafId = 0;
+    let lastTs = 0;
+    let visible = true;
+
+    function loop(ts: number) {
+      if (!visible || !hasAnimation) {
+        rafId = 0;
+        return;
+      }
+      if (lastTs === 0) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+
+      if (playing) {
+        if (isInteractive) {
+          // 14-second full continuous proof cycle with a brief pause at the final result
+          t += dt / 14;
+          if (t > 1.12) t = 0;
+          const clamped = Math.min(t, 1);
+          const prev = t;
+          t = clamped;
+          syncUI();
+          draw();
+          t = prev;
+        } else {
+          elapsed += dt;
+          t = pingPongPause(elapsed, 4.6);
+          syncUI();
+          draw();
+        }
+      }
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+
+    if (hasAnimation) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          visible = entries[0]?.isIntersecting ?? true;
+          if (visible && !rafId) {
+            lastTs = 0;
+            rafId = requestAnimationFrame(loop);
+          }
+        },
+        { threshold: 0.05 }
+      );
+      io.observe(root);
+    }
+
+    const mo = new MutationObserver(draw);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    resize();
+    syncUI();
+    if (hasAnimation) rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-pyth-figure]').forEach(initPythFigure);
+</script>
