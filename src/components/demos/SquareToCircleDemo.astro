@@ -1,17 +1,17 @@
 ---
 ---
 
-<div class="demo-card" data-s2c-demo>
+<div class="demo-card demo-orbit-card" data-s2c-demo>
   <div class="demo-header">
     <span class="demo-title">Elliptical Grid Mapping: Square &harr; Unit Circle</span>
     <span class="demo-badge" data-s2c-badge data-active="false">
-      Auto-sweeping slices — hover either shape to inspect
+      Auto-sweeping slices — hover or drag either shape to inspect
     </span>
   </div>
 
   <div
     class="demo-canvas-wrap"
-    style="aspect-ratio: 16 / 8.5; min-height: 260px; max-height: 430px; cursor: crosshair;"
+    style="aspect-ratio: 16 / 8.5; min-height: 260px; max-height: 430px; cursor: crosshair; touch-action: none;"
     data-s2c-wrap
   >
     <canvas
@@ -96,10 +96,12 @@
     let elapsed = 0;
     let showFullEllipses = ellipsesCb.checked;
 
-    // Hover state in square [-1, 1]^2 coordinates
+    // Hover / touch-drag state in square [-1, 1]^2 coordinates
     let hoverActive = false;
     let hoverX = 0;
     let hoverY = 0;
+    let dragSide: 'none' | 'square' | 'circle' = 'none';
+    let activePointerId = -1;
 
     // Layout cache for hit-testing
     let layout = { sqCx: 175, ciCx: 525, cy: 185, radius: 130 };
@@ -136,26 +138,50 @@
       if (!badge) return;
       if (hoverActive) {
         badge.dataset.active = 'true';
-        badge.textContent = 'Inspecting point — move off canvas to resume';
+        badge.textContent = 'Inspecting point — leave or click Play to resume';
       } else if (playing) {
         badge.dataset.active = 'false';
-        badge.textContent = 'Auto-sweeping slices — hover either shape to inspect';
+        badge.textContent = 'Auto-sweeping slices — hover or drag either shape';
       } else {
         badge.dataset.active = 'false';
-        badge.textContent = 'Paused — hover either shape or click Play';
+        badge.textContent = 'Paused — hover/drag either shape or click Play';
       }
       playBtn!.textContent = playing ? 'Pause' : 'Play';
     }
 
-    function updateHoverFromPoint(px: number, py: number): boolean {
+    function updateHoverFromPoint(
+      px: number,
+      py: number,
+      lockedSide: 'none' | 'square' | 'circle' = 'none'
+    ): 'none' | 'square' | 'circle' {
       const { sqCx, ciCx, cy, radius } = layout;
+
+      if (lockedSide === 'square') {
+        const sx = (px - sqCx) / radius;
+        const sy = -(py - cy) / radius;
+        hoverX = Math.min(Math.max(sx, -1), 1);
+        hoverY = Math.min(Math.max(sy, -1), 1);
+        return 'square';
+      }
+
+      if (lockedSide === 'circle') {
+        const cx = (px - ciCx) / radius;
+        const cyNorm = -(py - cy) / radius;
+        const r2 = cx * cx + cyNorm * cyNorm;
+        const scale = r2 > 1 ? 1 / Math.sqrt(r2) : 1;
+        const inv = mapCircToSq(cx * scale, cyNorm * scale);
+        hoverX = inv.x;
+        hoverY = inv.y;
+        return 'circle';
+      }
+
       // Check left square [-1, 1]^2
       const sx = (px - sqCx) / radius;
       const sy = -(py - cy) / radius;
       if (Math.abs(sx) <= 1.05 && Math.abs(sy) <= 1.05) {
         hoverX = Math.min(Math.max(sx, -1), 1);
         hoverY = Math.min(Math.max(sy, -1), 1);
-        return true;
+        return 'square';
       }
       // Check right unit circle (inverse map back to square!)
       const cx = (px - ciCx) / radius;
@@ -166,15 +192,22 @@
         const inv = mapCircToSq(cx * scale, cyNorm * scale);
         hoverX = inv.x;
         hoverY = inv.y;
-        return true;
+        return 'circle';
       }
-      return false;
+      return 'none';
     }
 
     canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
       const rect = canvas!.getBoundingClientRect();
-      const hit = updateHoverFromPoint(e.clientX - rect.left, e.clientY - rect.top);
+      if (dragSide !== 'none' && e.pointerId === activePointerId) {
+        updateHoverFromPoint(e.clientX - rect.left, e.clientY - rect.top, dragSide);
+        hoverActive = true;
+        syncBadge();
+        draw();
+        return;
+      }
+      if (e.pointerType !== 'mouse') return;
+      const hit = updateHoverFromPoint(e.clientX - rect.left, e.clientY - rect.top) !== 'none';
       if (hit !== hoverActive || hit) {
         hoverActive = hit;
         syncBadge();
@@ -183,10 +216,14 @@
     });
 
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       const rect = canvas!.getBoundingClientRect();
-      const hit = updateHoverFromPoint(e.clientX - rect.left, e.clientY - rect.top);
-      if (hit) {
+      const side = updateHoverFromPoint(e.clientX - rect.left, e.clientY - rect.top);
+      if (side !== 'none') {
+        dragSide = side;
+        activePointerId = e.pointerId;
         hoverActive = true;
+        canvas!.setPointerCapture(e.pointerId);
         syncBadge();
         draw();
       } else if (hoverActive) {
@@ -196,7 +233,22 @@
       }
     });
 
+    const endDrag = (e: PointerEvent) => {
+      if (dragSide === 'none' || e.pointerId !== activePointerId) return;
+      dragSide = 'none';
+      activePointerId = -1;
+      try {
+        canvas!.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+    };
+
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
     canvas.addEventListener('pointerleave', () => {
+      if (dragSide !== 'none') return;
       if (hoverActive) {
         hoverActive = false;
         syncBadge();

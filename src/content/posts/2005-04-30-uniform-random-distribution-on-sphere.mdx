@@ -8,6 +8,8 @@ tags:
   - game-math
 ---
 
+import UniformSphereDemo from '../../components/demos/UniformSphereDemo.astro';
+
 Today we'll derive how to pick a uniformly distributed random point on the surface of a sphere (as well as on the surface of a 4-dimensional sphere — useful for picking random orientations by generating [random quaternions](/math/posts/2005-05-17-uniformly-distributed-random-unit-quaternions/)).
 
 > **Note:** When you refer to an $n$-sphere, the $n$ refers to the dimension of the manifold, but in this topic, I consider a sphere as a solid (rather than just a manifold), and refer to the manifold as its border. So a 3-dimensional sphere is a ball in $\mathbb{R}^3$, rather than the 3-dimensional border of a ball in $\mathbb{R}^4$. Sorry for the confusion to all the math majors out there, but I think the average person thinks of a "normal" sphere as a 3-dimensional solid (rather than a 2-dimensional manifold) — thanks, Andy.
@@ -94,5 +96,7 @@ x_1 &= r \cos(\theta_0) \sin(\theta_1) \\
 x_2 &= r \cos(\theta_1)
 \end{aligned}
 $$
+
+<UniformSphereDemo />
 
 **Edit:** Revised these equations according to a comment pointing out that the original ones were incorrect.

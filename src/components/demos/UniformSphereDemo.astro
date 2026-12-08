@@ -1,0 +1,487 @@
+---
+---
+
+<div class="demo-card demo-orbit-card" data-us-demo>
+  <div class="demo-header">
+    <span class="demo-title">Naive vs. Uniform Sampling on a Sphere</span>
+    <span class="demo-badge" data-us-badge data-active="false">
+      Drag to orbit 3D view
+    </span>
+  </div>
+
+  <div
+    class="demo-canvas-wrap demo-canvas-orbit"
+    style="aspect-ratio: 16 / 9.2; min-height: 270px; max-height: 450px;"
+    data-us-wrap
+  >
+    <canvas
+      data-us-canvas
+      aria-label="Interactive 3D comparison of naive polar-angle sampling versus uniform inverse-cosine sampling on the surface of a sphere"
+    ></canvas>
+  </div>
+
+  <div class="demo-controls" style="grid-template-columns: 1fr auto; gap: 0.85rem 1.25rem;">
+    <label class="demo-control">
+      <span class="demo-control-label">
+        <strong>Points per sphere</strong>
+        <span class="demo-control-value" data-us-count-val>5000</span>
+      </span>
+      <input type="range" min="500" max="10000" step="250" value="5000" data-us-count />
+    </label>
+
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <button type="button" class="nav-pill" data-us-resample>Resample</button>
+      <button type="button" class="nav-pill" data-us-reset>Reset view</button>
+    </div>
+  </div>
+
+  <div class="demo-readout">
+    <code data-us-readout>Within 30° of poles — Naive: 33.3% (theory 33.3%) | Uniform: 13.4% (theory 13.4%)</code>
+  </div>
+</div>
+
+<script>
+  type Vec3 = [number, number, number];
+
+  interface SamplePt {
+    x: number;
+    y: number;
+    z: number; // polar axis (x_2 = cos(theta_1), front/back)
+    nearPole: boolean; // within 30 deg of either pole (|z| >= cos(30 deg))
+  }
+
+  const MAX_SAMPLES = 10000;
+  const OFFSET = 1.48;
+  const COS_30 = Math.cos(Math.PI / 6);
+
+  function generateSamples(): { naive: SamplePt[]; uniform: SamplePt[] } {
+    const naive: SamplePt[] = new Array(MAX_SAMPLES);
+    const uniform: SamplePt[] = new Array(MAX_SAMPLES);
+    for (let i = 0; i < MAX_SAMPLES; i++) {
+      // Naive: theta_1 uniform in [0, pi), polar axis along Z (front/back)
+      const t0n = 2 * Math.PI * Math.random();
+      const t1n = Math.PI * Math.random();
+      const sin1n = Math.sin(t1n);
+      const cos1n = Math.cos(t1n);
+      naive[i] = {
+        x: Math.sin(t0n) * sin1n,
+        y: Math.cos(t0n) * sin1n,
+        z: cos1n,
+        nearPole: Math.abs(cos1n) >= COS_30,
+      };
+
+      // Uniform: theta_1 = arccos(1 - 2 * UnitRand()), polar axis along Z (front/back)
+      const t0u = 2 * Math.PI * Math.random();
+      const cos1u = 1 - 2 * Math.random();
+      const sin1u = Math.sqrt(Math.max(0, 1 - cos1u * cos1u));
+      uniform[i] = {
+        x: Math.sin(t0u) * sin1u,
+        y: Math.cos(t0u) * sin1u,
+        z: cos1u,
+        nearPole: Math.abs(cos1u) >= COS_30,
+      };
+    }
+    return { naive, uniform };
+  }
+
+  // Precompute subtle wireframe sphere rings oriented around the front/back Z polar axis
+  interface WireSeg {
+    a: Vec3;
+    b: Vec3;
+    polarRing: boolean;
+  }
+
+  function buildSphereWire(shiftX: number): WireSeg[] {
+    const segs: WireSeg[] = [];
+    const latAngles = [Math.PI / 6, Math.PI / 3, Math.PI / 2, (2 * Math.PI) / 3, (5 * Math.PI) / 6];
+    const ringSteps = 40;
+
+    for (const theta1 of latAngles) {
+      const z = Math.cos(theta1);
+      const r = Math.sin(theta1);
+      const polarRing = Math.abs(theta1 - Math.PI / 6) < 0.01 || Math.abs(theta1 - (5 * Math.PI) / 6) < 0.01;
+      for (let i = 0; i < ringSteps; i++) {
+        const a0 = (2 * Math.PI * i) / ringSteps;
+        const a1 = (2 * Math.PI * (i + 1)) / ringSteps;
+        segs.push({
+          a: [shiftX + r * Math.sin(a0), r * Math.cos(a0), z],
+          b: [shiftX + r * Math.sin(a1), r * Math.cos(a1), z],
+          polarRing,
+        });
+      }
+    }
+
+    const meridians = 8;
+    const merSteps = 24;
+    for (let m = 0; m < meridians; m++) {
+      const phi = (Math.PI * m) / meridians;
+      const sx = Math.sin(phi);
+      const cy = Math.cos(phi);
+      for (let i = 0; i < merSteps; i++) {
+        const t0 = (Math.PI * i) / merSteps;
+        const t1 = (Math.PI * (i + 1)) / merSteps;
+        segs.push({
+          a: [shiftX + Math.sin(t0) * sx, Math.sin(t0) * cy, Math.cos(t0)],
+          b: [shiftX + Math.sin(t1) * sx, Math.sin(t1) * cy, Math.cos(t1)],
+          polarRing: false,
+        });
+        segs.push({
+          a: [shiftX - Math.sin(t0) * sx, -Math.sin(t0) * cy, Math.cos(t0)],
+          b: [shiftX - Math.sin(t1) * sx, -Math.sin(t1) * cy, Math.cos(t1)],
+          polarRing: false,
+        });
+      }
+    }
+    return segs;
+  }
+
+  const WIRE_SEGS = [...buildSphereWire(-OFFSET), ...buildSphereWire(OFFSET)];
+
+  function initUniformSphereDemo(root: HTMLElement) {
+    const wrap = root.querySelector<HTMLElement>('[data-us-wrap]');
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-us-canvas]');
+    const badge = root.querySelector<HTMLElement>('[data-us-badge]');
+    const countInput = root.querySelector<HTMLInputElement>('[data-us-count]');
+    const countVal = root.querySelector<HTMLElement>('[data-us-count-val]');
+    const resampleBtn = root.querySelector<HTMLButtonElement>('[data-us-resample]');
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-us-reset]');
+    const readout = root.querySelector<HTMLElement>('[data-us-readout]');
+
+    if (!wrap || !canvas || !countInput || !resampleBtn || !resetBtn) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 720;
+    let height = 410;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const DEFAULT_YAW = -0.26;
+    const DEFAULT_PITCH = 0.24;
+    let yaw = DEFAULT_YAW;
+    let pitch = DEFAULT_PITCH;
+    let autoSpin = true;
+
+    let dragging = false;
+    let activePointerId = -1;
+    let lastX = 0;
+    let lastY = 0;
+
+    let samples = generateSamples();
+    let targetCount = parseInt(countInput.value, 10) || 5000;
+    let shownCount = 0; // Streams up smoothly to targetCount on load & resample
+
+    function syncReadout() {
+      const n = Math.max(1, Math.floor(shownCount));
+      let nPole = 0;
+      let uPole = 0;
+      for (let i = 0; i < n; i++) {
+        if (samples.naive[i].nearPole) nPole++;
+        if (samples.uniform[i].nearPole) uPole++;
+      }
+      const nPct = ((100 * nPole) / n).toFixed(1);
+      const uPct = ((100 * uPole) / n).toFixed(1);
+      if (readout) {
+        readout.textContent = `Within 30° of poles — Naive: ${nPct}% (theory 33.3%)  |  Uniform: ${uPct}% (theory 13.4%)`;
+      }
+      if (countVal) {
+        countVal.textContent = String(targetCount);
+      }
+    }
+
+    function syncBadge() {
+      if (!badge) return;
+      if (dragging) {
+        badge.dataset.active = 'true';
+        badge.textContent = 'Orbiting 3D view';
+      } else {
+        badge.dataset.active = 'false';
+        badge.textContent = 'Drag to orbit 3D view';
+      }
+    }
+
+    function resize() {
+      const rect = wrap!.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * dpr);
+      canvas!.height = Math.round(height * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragging = true;
+      autoSpin = false;
+      activePointerId = e.pointerId;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas!.setPointerCapture(e.pointerId);
+      syncBadge();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging || e.pointerId !== activePointerId) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      yaw -= dx * 0.008;
+      pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * 0.008));
+      draw();
+    });
+
+    const endDrag = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== activePointerId) return;
+      dragging = false;
+      activePointerId = -1;
+      try {
+        canvas!.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+      syncBadge();
+    };
+
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    countInput.addEventListener('input', () => {
+      targetCount = parseInt(countInput!.value, 10) || 5000;
+      shownCount = targetCount;
+      syncReadout();
+      draw();
+    });
+
+    resampleBtn.addEventListener('click', () => {
+      samples = generateSamples();
+      shownCount = 0;
+      syncReadout();
+      draw();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      yaw = DEFAULT_YAW;
+      pitch = DEFAULT_PITCH;
+      autoSpin = true;
+      draw();
+    });
+
+    const NUM_BINS = 8;
+    const binX: number[][] = Array.from({ length: NUM_BINS }, () => []);
+    const binY: number[][] = Array.from({ length: NUM_BINS }, () => []);
+
+    function draw() {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      const pal = isLight
+        ? {
+            bg: '#ffffff',
+            wire: 'rgba(15, 23, 42, 0.1)',
+            polarWire: 'rgba(15, 23, 42, 0.22)',
+            naive: '#d97706',
+            uniform: '#0284c7',
+            title: '#0f172a',
+            sub: '#64748b',
+          }
+        : {
+            bg: '#0d1526',
+            wire: 'rgba(148, 163, 184, 0.12)',
+            polarWire: 'rgba(203, 213, 225, 0.26)',
+            naive: '#fbbf24',
+            uniform: '#38bdf8',
+            title: '#f1f5f9',
+            sub: '#94a3b8',
+          };
+
+      ctx!.fillStyle = pal.bg;
+      ctx!.fillRect(0, 0, width, height);
+
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+      const cy = Math.cos(yaw);
+      const sy = Math.sin(yaw);
+
+      const camDist = 6.3;
+      const camX = camDist * cp * sy;
+      const camY = camDist * sp;
+      const camZ = camDist * cp * cy;
+
+      const fx = -cp * sy;
+      const fy = -sp;
+      const fz = -cp * cy;
+
+      const rx = cy;
+      const ry = 0;
+      const rz = -sy;
+
+      const ux = -sp * sy;
+      const uy = cp;
+      const uz = -sp * cy;
+
+      const focal = Math.min(width * 0.98, height * 1.65);
+      const cx = width * 0.5;
+      const cyScreen = height * 0.55;
+
+      const project = (px: number, py: number, pz: number) => {
+        const dx = px - camX;
+        const dy = py - camY;
+        const dz = pz - camZ;
+        const zCam = dx * fx + dy * fy + dz * fz;
+        if (zCam <= 0.35) return null;
+        const xCam = dx * rx + dy * ry + dz * rz;
+        const yCam = dx * ux + dy * uy + dz * uz;
+        const s = focal / zCam;
+        return { x: cx + xCam * s, y: cyScreen - yCam * s, z: zCam };
+      };
+
+      // Draw subtle wireframe latitude/longitude shells
+      ctx!.lineWidth = 0.95;
+      for (let i = 0; i < WIRE_SEGS.length; i++) {
+        const seg = WIRE_SEGS[i];
+        const pa = project(seg.a[0], seg.a[1], seg.a[2]);
+        const pb = project(seg.b[0], seg.b[1], seg.b[2]);
+        if (!pa || !pb) continue;
+        ctx!.strokeStyle = seg.polarRing ? pal.polarWire : pal.wire;
+        ctx!.beginPath();
+        ctx!.moveTo(pa.x, pa.y);
+        ctx!.lineTo(pb.x, pb.y);
+        ctx!.stroke();
+      }
+
+      // Draw spheres back-to-front using 8 depth-binned batched paths per sphere
+      const n = Math.min(MAX_SAMPLES, Math.floor(shownCount));
+      const leftCenter = project(-OFFSET, 0, 0);
+      const rightCenter = project(OFFSET, 0, 0);
+      const zLeftC = leftCenter ? leftCenter.z : camDist;
+      const zRightC = rightCenter ? rightCenter.z : camDist;
+
+      const drawSpherePoints = (pts: SamplePt[], shiftX: number, zCenter: number, color: string) => {
+        for (let b = 0; b < NUM_BINS; b++) {
+          binX[b].length = 0;
+          binY[b].length = 0;
+        }
+        for (let i = 0; i < n; i++) {
+          const s = pts[i];
+          const p = project(shiftX + s.x, s.y, s.z);
+          if (!p) continue;
+          const localDepth = Math.max(0, Math.min(0.9999, 0.5 + (zCenter - p.z) * 0.52));
+          const b = Math.floor(localDepth * NUM_BINS);
+          binX[b].push(p.x);
+          binY[b].push(p.y);
+        }
+
+        ctx!.fillStyle = color;
+        for (let b = 0; b < NUM_BINS; b++) {
+          const xs = binX[b];
+          const ys = binY[b];
+          if (xs.length === 0) continue;
+          const t = (b + 0.5) / NUM_BINS;
+          const r = 0.56 + 0.54 * t;
+          const d = r * 2;
+          ctx!.globalAlpha = isLight ? 0.14 + 0.78 * t : 0.15 + 0.78 * t;
+          ctx!.beginPath();
+          for (let j = 0; j < xs.length; j++) {
+            ctx!.rect(xs[j] - r, ys[j] - r, d, d);
+          }
+          ctx!.fill();
+        }
+        ctx!.globalAlpha = 1;
+      };
+
+      if (zLeftC >= zRightC) {
+        drawSpherePoints(samples.naive, -OFFSET, zLeftC, pal.naive);
+        drawSpherePoints(samples.uniform, OFFSET, zRightC, pal.uniform);
+      } else {
+        drawSpherePoints(samples.uniform, OFFSET, zRightC, pal.uniform);
+        drawSpherePoints(samples.naive, -OFFSET, zLeftC, pal.naive);
+      }
+
+      // Floating labels projected above each sphere
+      const leftLbl = project(-OFFSET, 1.38, 0);
+      const rightLbl = project(OFFSET, 1.38, 0);
+      ctx!.textAlign = 'center';
+      ctx!.textBaseline = 'middle';
+
+      if (leftLbl) {
+        const ly = Math.max(20, leftLbl.y);
+        ctx!.font = '600 13px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx!.fillStyle = pal.title;
+        ctx!.fillText('Naive', leftLbl.x, ly - 8);
+        ctx!.font = '500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx!.fillStyle = pal.sub;
+        ctx!.fillText('θ₁ = π · rand()', leftLbl.x, ly + 8);
+      }
+
+      if (rightLbl) {
+        const ryLbl = Math.max(20, rightLbl.y);
+        ctx!.font = '600 13px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx!.fillStyle = pal.title;
+        ctx!.fillText('Uniform', rightLbl.x, ryLbl - 8);
+        ctx!.font = '500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx!.fillStyle = pal.sub;
+        ctx!.fillText('θ₁ = arccos(1 − 2·rand())', rightLbl.x, ryLbl + 8);
+      }
+    }
+
+    let rafId = 0;
+    let lastTs = 0;
+    let visible = true;
+
+    function loop(ts: number) {
+      if (!visible) {
+        rafId = 0;
+        return;
+      }
+      if (lastTs === 0) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+
+      let dirty = false;
+
+      if (shownCount < targetCount) {
+        const rate = Math.max(1800, targetCount / 1.8);
+        shownCount = Math.min(targetCount, shownCount + rate * dt);
+        syncReadout();
+        dirty = true;
+      }
+
+      if (autoSpin && !dragging) {
+        yaw += 0.16 * dt;
+        dirty = true;
+      }
+
+      if (dirty) {
+        draw();
+      }
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+        if (visible && !rafId) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(root);
+
+    const mo = new MutationObserver(draw);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    resize();
+    syncBadge();
+    syncReadout();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-us-demo]').forEach(initUniformSphereDemo);
+</script>

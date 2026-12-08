@@ -29,28 +29,6 @@
       <button type="button" class="nav-pill" data-c2s-play>Pause</button>
     </div>
   </div>
-
-  <div class="demo-readout">
-    <code data-c2s-readout>Constant x = -1.00</code>
-    <span class="demo-legend">
-      <span class="demo-legend-item">
-        <span class="demo-swatch" style="background: #f59e0b;"></span>
-        Constant x
-      </span>
-      <span class="demo-legend-item">
-        <span class="demo-swatch" style="background: #38bdf8;"></span>
-        Constant y
-      </span>
-      <span class="demo-legend-item">
-        <span class="demo-swatch" style="background: #f472b6;"></span>
-        Constant z
-      </span>
-      <span class="demo-legend-item">
-        <span class="demo-swatch" style="background: #34d399;"></span>
-        Concentric cube
-      </span>
-    </span>
-  </div>
 </div>
 
 <script>
@@ -173,7 +151,6 @@
     const wrap = root.querySelector<HTMLElement>('[data-c2s-wrap]');
     const canvas = root.querySelector<HTMLCanvasElement>('[data-c2s-canvas]');
     const badge = root.querySelector<HTMLElement>('[data-c2s-badge]');
-    const readout = root.querySelector<HTMLElement>('[data-c2s-readout]');
     const playBtn = root.querySelector<HTMLButtonElement>('[data-c2s-play]');
     const resetBtn = root.querySelector<HTMLButtonElement>('[data-c2s-reset]');
 
@@ -554,7 +531,7 @@
         const x = st.val;
         addPatch(
           (u, v) => [x, u, v],
-          5,
+          6,
           -OFFSET,
           pal.xFill,
           pal.xColor,
@@ -564,7 +541,7 @@
         );
         addPatch(
           (u, v) => mapCubeToSphere(x, u, v),
-          8,
+          6,
           OFFSET,
           pal.xFill,
           pal.xColor,
@@ -572,14 +549,11 @@
           0.4,
           2.3
         );
-        if (readout) {
-          readout.textContent = `Constant x = ${x.toFixed(2)}  (yellow plane → curved slice)`;
-        }
       } else if (st.kind === 'y') {
         const y = st.val;
         addPatch(
           (u, v) => [u, y, v],
-          5,
+          6,
           -OFFSET,
           pal.yFill,
           pal.yColor,
@@ -589,7 +563,7 @@
         );
         addPatch(
           (u, v) => mapCubeToSphere(u, y, v),
-          8,
+          6,
           OFFSET,
           pal.yFill,
           pal.yColor,
@@ -597,14 +571,11 @@
           0.4,
           2.3
         );
-        if (readout) {
-          readout.textContent = `Constant y = ${y.toFixed(2)}  (blue plane → curved slice)`;
-        }
       } else if (st.kind === 'z') {
         const z = st.val;
         addPatch(
           (u, v) => [u, v, z],
-          5,
+          6,
           -OFFSET,
           pal.zFill,
           pal.zColor,
@@ -614,7 +585,7 @@
         );
         addPatch(
           (u, v) => mapCubeToSphere(u, v, z),
-          8,
+          6,
           OFFSET,
           pal.zFill,
           pal.zColor,
@@ -622,13 +593,10 @@
           0.4,
           2.3
         );
-        if (readout) {
-          readout.textContent = `Constant z = ${z.toFixed(2)}  (pink plane → curved slice)`;
-        }
       } else {
         const r = st.val;
-        const cubeSteps = 2;
-        const sphSteps = 5;
+        const cubeSteps = 4;
+        const sphSteps = 4;
         const faces: ((u: number, v: number) => Vec3)[] = [
           (u, v) => [r, u * r, v * r],
           (u, v) => [-r, u * r, v * r],
@@ -661,9 +629,6 @@
             0.26,
             1.95
           );
-        }
-        if (readout) {
-          readout.textContent = `Concentric cube  max(|x|, |y|, |z|) = ${r.toFixed(2)}`;
         }
       }
 
