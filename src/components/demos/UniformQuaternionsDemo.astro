@@ -1,0 +1,601 @@
+---
+---
+
+<div class="demo-card demo-orbit-card" data-uq-demo>
+  <div class="demo-header">
+    <span class="demo-title">Transformed Basis Axes (X, Y, Z): Naive vs. Uniform Quaternions (S&sup3;)</span>
+    <span class="demo-badge" data-uq-badge data-active="false">
+      Drag to rotate spheres
+    </span>
+  </div>
+
+  <div
+    class="demo-canvas-wrap demo-canvas-orbit"
+    style="aspect-ratio: 16 / 10.6; min-height: 310px; max-height: 520px;"
+    data-uq-wrap
+  >
+    <canvas
+      data-uq-canvas
+      aria-label="Interactive 2 by 3 grid of 3D spheres comparing transformed X, Y, and Z basis axes for naive random rotations versus uniformly distributed unit quaternions"
+    ></canvas>
+  </div>
+
+  <div class="demo-controls" style="grid-template-columns: 1fr auto; gap: 0.85rem 1.25rem;">
+    <label class="demo-control">
+      <span class="demo-control-label">
+        <strong>Orientations</strong>
+        <span class="demo-control-value" data-uq-count-val>3000</span>
+      </span>
+      <input type="range" min="500" max="6000" step="250" value="3000" data-uq-count />
+    </label>
+
+    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <button type="button" class="nav-pill" data-uq-naive-mode>Naive: 4D angles</button>
+      <button type="button" class="nav-pill" data-uq-resample>Resample</button>
+      <button type="button" class="nav-pill" data-uq-reset>Reset view</button>
+    </div>
+  </div>
+
+  <div class="demo-readout">
+    <code data-uq-readout>Within 30° of +axis (theory 6.7%) — Naive: X 0.0%, Y 0.0%, Z 0.0% | Uniform: X 0.0%, Y 0.0%, Z 0.0%</code>
+  </div>
+</div>
+
+<script>
+  type NaiveMode = '4d' | 'euler';
+
+  const MAX_SAMPLES = 6000;
+  const COS_30 = Math.cos(Math.PI / 6);
+
+  interface SampleSet {
+    // Each axis array stores [x0, y0, z0, x1, y1, z1, ...]
+    axes: [Float32Array, Float32Array, Float32Array];
+  }
+
+  function writeBasisFromQuat(
+    set: SampleSet,
+    idx: number,
+    w: number,
+    x: number,
+    y: number,
+    z: number
+  ) {
+    const o = idx * 3;
+    const ax = set.axes[0];
+    const ay = set.axes[1];
+    const az = set.axes[2];
+
+    // X column: q * (1, 0, 0)
+    ax[o] = 1 - 2 * (y * y + z * z);
+    ax[o + 1] = 2 * (x * y + w * z);
+    ax[o + 2] = 2 * (x * z - w * y);
+
+    // Y column: q * (0, 1, 0)
+    ay[o] = 2 * (x * y - w * z);
+    ay[o + 1] = 1 - 2 * (x * x + z * z);
+    ay[o + 2] = 2 * (y * z + w * x);
+
+    // Z column: q * (0, 0, 1)
+    az[o] = 2 * (x * z + w * y);
+    az[o + 1] = 2 * (y * z - w * x);
+    az[o + 2] = 1 - 2 * (x * x + y * y);
+  }
+
+  function quatMul(
+    aw: number,
+    ax: number,
+    ay: number,
+    az: number,
+    bw: number,
+    bx: number,
+    by: number,
+    bz: number
+  ): [number, number, number, number] {
+    return [
+      aw * bw - ax * bx - ay * by - az * bz,
+      aw * bx + ax * bw + ay * bz - az * by,
+      aw * by - ax * bz + ay * bw + az * bx,
+      aw * bz + ax * by - ay * bx + az * bw,
+    ];
+  }
+
+  function createSampleSet(): SampleSet {
+    return {
+      axes: [
+        new Float32Array(MAX_SAMPLES * 3),
+        new Float32Array(MAX_SAMPLES * 3),
+        new Float32Array(MAX_SAMPLES * 3),
+      ],
+    };
+  }
+
+  function fillSamples(naiveSet: SampleSet, uniformSet: SampleSet, naiveMode: NaiveMode) {
+    for (let i = 0; i < MAX_SAMPLES; i++) {
+      // 1. Naive sample
+      if (naiveMode === '4d') {
+        // Uniform (theta_0, theta_1, theta_2) in 4D hypersphere coordinates
+        const t0 = 2 * Math.PI * Math.random();
+        const t1 = Math.PI * Math.random();
+        const t2 = Math.PI * Math.random();
+        const sin1 = Math.sin(t1);
+        const sin2 = Math.sin(t2);
+        const qx = Math.sin(t0) * sin1 * sin2;
+        const qy = Math.cos(t0) * sin1 * sin2;
+        const qz = Math.cos(t1) * sin2;
+        const qw = Math.cos(t2);
+        writeBasisFromQuat(naiveSet, i, qw, qx, qy, qz);
+      } else {
+        // Naive proper Euler Z-X-Z: alpha ~ U[0, 2pi), beta ~ U[0, pi), gamma ~ U[0, 2pi)
+        const a = 2 * Math.PI * Math.random();
+        const b = Math.PI * Math.random();
+        const g = 2 * Math.PI * Math.random();
+        const [abw, abx, aby, abz] = quatMul(
+          Math.cos(a * 0.5),
+          0,
+          0,
+          Math.sin(a * 0.5),
+          Math.cos(b * 0.5),
+          Math.sin(b * 0.5),
+          0,
+          0
+        );
+        const [nw, nx, ny, nz] = quatMul(
+          abw,
+          abx,
+          aby,
+          abz,
+          Math.cos(g * 0.5),
+          0,
+          0,
+          Math.sin(g * 0.5)
+        );
+        writeBasisFromQuat(naiveSet, i, nw, nx, ny, nz);
+      }
+
+      // 2. Uniform unit quaternion on S^3 (post's exact hypersphere formula)
+      const t0 = 2 * Math.PI * Math.random();
+      const cos1 = 1 - 2 * Math.random();
+      const sin1 = Math.sqrt(Math.max(0, 1 - cos1 * cos1));
+      const t2 = 0.5 * (Math.PI * Math.random() + Math.acos(1 - 2 * Math.random()));
+      const sin2 = Math.sin(t2);
+      const qx = Math.sin(t0) * sin1 * sin2;
+      const qy = Math.cos(t0) * sin1 * sin2;
+      const qz = cos1 * sin2;
+      const qw = Math.cos(t2);
+      writeBasisFromQuat(uniformSet, i, qw, qx, qy, qz);
+    }
+  }
+
+  // Three orthogonal great circles (x=0, y=0, z=0) for clean 3D orientation reference on each sphere
+  interface WireCircle {
+    pts: [number, number, number][];
+  }
+
+  function buildGreatCircles(): WireCircle[] {
+    const steps = 48;
+    const circles: WireCircle[] = [{ pts: [] }, { pts: [] }, { pts: [] }];
+    for (let i = 0; i <= steps; i++) {
+      const a = (2 * Math.PI * i) / steps;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      circles[0].pts.push([0, c, s]); // YZ plane
+      circles[1].pts.push([c, 0, s]); // XZ plane
+      circles[2].pts.push([c, s, 0]); // XY plane
+    }
+    return circles;
+  }
+
+  const GREAT_CIRCLES = buildGreatCircles();
+
+  function initUniformQuaternionsDemo(root: HTMLElement) {
+    const wrap = root.querySelector<HTMLElement>('[data-uq-wrap]');
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-uq-canvas]');
+    const badge = root.querySelector<HTMLElement>('[data-uq-badge]');
+    const countInput = root.querySelector<HTMLInputElement>('[data-uq-count]');
+    const countVal = root.querySelector<HTMLElement>('[data-uq-count-val]');
+    const naiveModeBtn = root.querySelector<HTMLButtonElement>('[data-uq-naive-mode]');
+    const resampleBtn = root.querySelector<HTMLButtonElement>('[data-uq-resample]');
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-uq-reset]');
+    const readout = root.querySelector<HTMLElement>('[data-uq-readout]');
+
+    if (!wrap || !canvas || !countInput || !naiveModeBtn || !resampleBtn || !resetBtn) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 720;
+    let height = 470;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    // Default orientation shows (+X, +Y, +Z) octant cleanly on the front hemisphere
+    const DEFAULT_YAW = -0.68;
+    const DEFAULT_PITCH = 0.46;
+    let yaw = DEFAULT_YAW;
+    let pitch = DEFAULT_PITCH;
+    let autoSpin = true;
+
+    let dragging = false;
+    let activePointerId = -1;
+    let lastX = 0;
+    let lastY = 0;
+
+    let naiveMode: NaiveMode = '4d';
+    const naiveSet = createSampleSet();
+    const uniformSet = createSampleSet();
+    fillSamples(naiveSet, uniformSet, naiveMode);
+
+    let targetCount = parseInt(countInput.value, 10) || 3000;
+    let shownCount = 0;
+
+    const NUM_BINS = 8;
+    const binX: number[][] = Array.from({ length: NUM_BINS }, () => []);
+    const binY: number[][] = Array.from({ length: NUM_BINS }, () => []);
+
+    function syncReadout() {
+      const n = Math.max(1, Math.floor(shownCount));
+      if (countVal) countVal.textContent = String(targetCount);
+      if (!readout) return;
+
+      if (naiveMode === '4d') {
+        // Measure concentration within 30 deg of each axis's own starting pole (+X, +Y, +Z).
+        // Exact uniform value for a single 30-deg cap is (1 - cos 30 deg) / 2 = 6.7%.
+        const nHits = [0, 0, 0];
+        const uHits = [0, 0, 0];
+        for (let i = 0; i < n; i++) {
+          const o = i * 3;
+          if (naiveSet.axes[0][o] >= COS_30) nHits[0]++;
+          if (naiveSet.axes[1][o + 1] >= COS_30) nHits[1]++;
+          if (naiveSet.axes[2][o + 2] >= COS_30) nHits[2]++;
+          if (uniformSet.axes[0][o] >= COS_30) uHits[0]++;
+          if (uniformSet.axes[1][o + 1] >= COS_30) uHits[1]++;
+          if (uniformSet.axes[2][o + 2] >= COS_30) uHits[2]++;
+        }
+        const fmt = (c: number) => ((100 * c) / n).toFixed(1);
+        readout.textContent = `Within 30° of +axis (uniform 6.7%) — Naive: X ${fmt(nHits[0])}%, Y ${fmt(nHits[1])}%, Z ${fmt(nHits[2])}%  |  Uniform: X ${fmt(uHits[0])}%, Y ${fmt(uHits[1])}%, Z ${fmt(uHits[2])}%`;
+      } else {
+        // Measure concentration within 30 deg of ±Z poles on each axis sphere (uniform 13.4%).
+        const nHits = [0, 0, 0];
+        const uHits = [0, 0, 0];
+        for (let i = 0; i < n; i++) {
+          const o = i * 3;
+          if (Math.abs(naiveSet.axes[0][o + 2]) >= COS_30) nHits[0]++;
+          if (Math.abs(naiveSet.axes[1][o + 2]) >= COS_30) nHits[1]++;
+          if (Math.abs(naiveSet.axes[2][o + 2]) >= COS_30) nHits[2]++;
+          if (Math.abs(uniformSet.axes[0][o + 2]) >= COS_30) uHits[0]++;
+          if (Math.abs(uniformSet.axes[1][o + 2]) >= COS_30) uHits[1]++;
+          if (Math.abs(uniformSet.axes[2][o + 2]) >= COS_30) uHits[2]++;
+        }
+        const fmt = (c: number) => ((100 * c) / n).toFixed(1);
+        readout.textContent = `Within 30° of ±Z poles (uniform 13.4%) — Naive Euler: X ${fmt(nHits[0])}%, Y ${fmt(nHits[1])}%, Z ${fmt(nHits[2])}%  |  Uniform: X ${fmt(uHits[0])}%, Y ${fmt(uHits[1])}%, Z ${fmt(uHits[2])}%`;
+      }
+    }
+
+    function syncUI() {
+      naiveModeBtn!.textContent = naiveMode === '4d' ? 'Naive: 4D angles' : 'Naive: Euler';
+      if (badge) {
+        if (dragging) {
+          badge.dataset.active = 'true';
+          badge.textContent = 'Rotating spheres';
+        } else {
+          badge.dataset.active = 'false';
+          badge.textContent = 'Drag to rotate spheres';
+        }
+      }
+    }
+
+    function resize() {
+      const rect = wrap!.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * dpr);
+      canvas!.height = Math.round(height * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragging = true;
+      autoSpin = false;
+      activePointerId = e.pointerId;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas!.setPointerCapture(e.pointerId);
+      syncUI();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging || e.pointerId !== activePointerId) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      yaw += dx * 0.008;
+      pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * 0.008));
+      draw();
+    });
+
+    const endDrag = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== activePointerId) return;
+      dragging = false;
+      activePointerId = -1;
+      try {
+        canvas!.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+      syncUI();
+    };
+
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    countInput.addEventListener('input', () => {
+      targetCount = parseInt(countInput!.value, 10) || 3000;
+      shownCount = targetCount;
+      syncReadout();
+      draw();
+    });
+
+    naiveModeBtn.addEventListener('click', () => {
+      naiveMode = naiveMode === '4d' ? 'euler' : '4d';
+      fillSamples(naiveSet, uniformSet, naiveMode);
+      shownCount = 0;
+      syncUI();
+      syncReadout();
+      draw();
+    });
+
+    resampleBtn.addEventListener('click', () => {
+      fillSamples(naiveSet, uniformSet, naiveMode);
+      shownCount = 0;
+      syncReadout();
+      draw();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      yaw = DEFAULT_YAW;
+      pitch = DEFAULT_PITCH;
+      autoSpin = true;
+      draw();
+    });
+
+    function draw() {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      const pal = isLight
+        ? {
+            bg: '#ffffff',
+            divider: 'rgba(15, 23, 42, 0.1)',
+            rim: 'rgba(15, 23, 42, 0.18)',
+            wire: 'rgba(15, 23, 42, 0.1)',
+            title: '#0f172a',
+            sub: '#64748b',
+            axisColors: ['#dc2626', '#059669', '#0284c7'] as [string, string, string],
+          }
+        : {
+            bg: '#0d1526',
+            divider: 'rgba(148, 163, 184, 0.16)',
+            rim: 'rgba(148, 163, 184, 0.22)',
+            wire: 'rgba(148, 163, 184, 0.13)',
+            title: '#f1f5f9',
+            sub: '#94a3b8',
+            axisColors: ['#f87171', '#34d399', '#38bdf8'] as [string, string, string],
+          };
+
+      ctx!.fillStyle = pal.bg;
+      ctx!.fillRect(0, 0, width, height);
+
+      // Compute 2 x 3 grid layout
+      const padX = Math.max(10, width * 0.025);
+      const colHeaderH = 26;
+      const rowHeaderH = 20;
+      const padBot = 10;
+      const cellW = (width - padX * 2) / 3;
+      const rowH = (height - colHeaderH - padBot) * 0.5;
+      const sphereR = Math.max(32, Math.min(cellW * 0.42, (rowH - rowHeaderH) * 0.44));
+
+      const colCenters = [
+        padX + cellW * 0.5,
+        padX + cellW * 1.5,
+        padX + cellW * 2.5,
+      ];
+      const row0Top = colHeaderH;
+      const row1Top = colHeaderH + rowH;
+      const rowCenters = [
+        row0Top + rowHeaderH + (rowH - rowHeaderH) * 0.5,
+        row1Top + rowHeaderH + (rowH - rowHeaderH) * 0.5,
+      ];
+
+      // Column headers
+      const colLabels = ['X axis (Left / Right)', 'Y axis (Up)', 'Z axis (Forward)'];
+      const shortLabels = ['X axis', 'Y axis', 'Z axis'];
+      const useShort = width < 520;
+      ctx!.font = '600 12px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+      ctx!.textAlign = 'center';
+      ctx!.textBaseline = 'middle';
+      for (let c = 0; c < 3; c++) {
+        ctx!.fillStyle = pal.axisColors[c];
+        ctx!.fillText(useShort ? shortLabels[c] : colLabels[c], colCenters[c], colHeaderH * 0.52);
+      }
+
+      // Row headers & subtle horizontal divider between rows
+      ctx!.strokeStyle = pal.divider;
+      ctx!.lineWidth = 1;
+      ctx!.beginPath();
+      ctx!.moveTo(padX, row1Top);
+      ctx!.lineTo(width - padX, row1Top);
+      ctx!.stroke();
+
+      ctx!.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx!.fillStyle = pal.sub;
+      ctx!.textAlign = 'left';
+      const naiveTitle =
+        naiveMode === '4d'
+          ? 'NAIVE — uniform 4D angles (θ₀, θ₁, θ₂)'
+          : 'NAIVE — uniform Euler angles (α, β, γ)';
+      ctx!.fillText(naiveTitle, padX + 4, row0Top + rowHeaderH * 0.56);
+      ctx!.fillText('UNIFORM — unit quaternion on S³', padX + 4, row1Top + rowHeaderH * 0.56);
+
+      // Shared rotation matrix (each sphere rotates about its own center, camera fixed at +Z)
+      const cy = Math.cos(yaw);
+      const sy = Math.sin(yaw);
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+
+      // Matrix rows for v' = Rx(pitch) * Ry(yaw) * v
+      const m00 = cy;
+      const m01 = 0;
+      const m02 = sy;
+      const m10 = sy * sp;
+      const m11 = cp;
+      const m12 = -cy * sp;
+      const m20 = -sy * cp;
+      const m21 = sp;
+      const m22 = cy * cp;
+
+      const camDist = 4.8;
+      const projScale = sphereR * Math.sqrt(camDist * camDist - 1);
+      const n = Math.min(MAX_SAMPLES, Math.floor(shownCount));
+
+      const drawSphereCell = (
+        arr: Float32Array,
+        cx: number,
+        cyPos: number,
+        color: string
+      ) => {
+        // Outer silhouette rim
+        ctx!.strokeStyle = pal.rim;
+        ctx!.lineWidth = 1;
+        ctx!.beginPath();
+        ctx!.arc(cx, cyPos, sphereR, 0, Math.PI * 2);
+        ctx!.stroke();
+
+        // 3 orthogonal great circles
+        ctx!.strokeStyle = pal.wire;
+        ctx!.lineWidth = 0.85;
+        for (let g = 0; g < GREAT_CIRCLES.length; g++) {
+          const pts = GREAT_CIRCLES[g].pts;
+          ctx!.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const px = pts[i][0];
+            const py = pts[i][1];
+            const pz = pts[i][2];
+            const rx = m00 * px + m01 * py + m02 * pz;
+            const ry = m10 * px + m11 * py + m12 * pz;
+            const rz = m20 * px + m21 * py + m22 * pz;
+            const s = projScale / (camDist - rz);
+            const sx = cx + rx * s;
+            const syScreen = cyPos - ry * s;
+            if (i === 0) ctx!.moveTo(sx, syScreen);
+            else ctx!.lineTo(sx, syScreen);
+          }
+          ctx!.stroke();
+        }
+
+        // Bin points into 8 depth layers back-to-front
+        for (let b = 0; b < NUM_BINS; b++) {
+          binX[b].length = 0;
+          binY[b].length = 0;
+        }
+
+        for (let i = 0; i < n; i++) {
+          const o = i * 3;
+          const px = arr[o];
+          const py = arr[o + 1];
+          const pz = arr[o + 2];
+          const rx = m00 * px + m01 * py + m02 * pz;
+          const ry = m10 * px + m11 * py + m12 * pz;
+          const rz = m20 * px + m21 * py + m22 * pz;
+          const s = projScale / (camDist - rz);
+          const localDepth = Math.max(0, Math.min(0.9999, (rz + 1) * 0.5));
+          const b = Math.floor(localDepth * NUM_BINS);
+          binX[b].push(cx + rx * s);
+          binY[b].push(cyPos - ry * s);
+        }
+
+        ctx!.fillStyle = color;
+        for (let b = 0; b < NUM_BINS; b++) {
+          const xs = binX[b];
+          const ys = binY[b];
+          if (xs.length === 0) continue;
+          const t = (b + 0.5) / NUM_BINS;
+          const r = 0.5 + 0.52 * t;
+          const d = r * 2;
+          ctx!.globalAlpha = isLight ? 0.13 + 0.78 * t : 0.15 + 0.8 * t;
+          ctx!.beginPath();
+          for (let j = 0; j < xs.length; j++) {
+            ctx!.rect(xs[j] - r, ys[j] - r, d, d);
+          }
+          ctx!.fill();
+        }
+        ctx!.globalAlpha = 1;
+      };
+
+      // Draw all 6 spheres (Row 0 = Naive, Row 1 = Uniform; Cols = X, Y, Z)
+      for (let c = 0; c < 3; c++) {
+        drawSphereCell(naiveSet.axes[c], colCenters[c], rowCenters[0], pal.axisColors[c]);
+        drawSphereCell(uniformSet.axes[c], colCenters[c], rowCenters[1], pal.axisColors[c]);
+      }
+    }
+
+    let rafId = 0;
+    let lastTs = 0;
+    let visible = true;
+
+    function loop(ts: number) {
+      if (!visible) {
+        rafId = 0;
+        return;
+      }
+      if (lastTs === 0) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+
+      let dirty = false;
+
+      if (shownCount < targetCount) {
+        const rate = Math.max(1200, targetCount / 1.8);
+        shownCount = Math.min(targetCount, shownCount + rate * dt);
+        syncReadout();
+        dirty = true;
+      }
+
+      if (autoSpin && !dragging) {
+        yaw += 0.18 * dt;
+        dirty = true;
+      }
+
+      if (dirty) {
+        draw();
+      }
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+        if (visible && !rafId) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(root);
+
+    const mo = new MutationObserver(draw);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    resize();
+    syncUI();
+    syncReadout();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-uq-demo]').forEach(initUniformQuaternionsDemo);
+</script>
