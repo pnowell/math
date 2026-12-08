@@ -8,6 +8,8 @@ tags:
   - game-math
 ---
 
+import SmoothInterpolationDemo from '../../components/demos/SmoothInterpolationDemo.astro';
+
 It is often useful when interpolating to accelerate into the interpolation and/or decelerate out of the interpolation. For example, an object moving from one place to another looks a little better if it accelerates from its stationary state into the move, and then slows down before stopping again. Here I'll talk about how to smooth out a linear interpolation as much (or as little) as you want.
 
 Without any smoothing, you just linearly increase the interpolation factor from zero to one. Instead of this linear movement, let's try increasing the interpolation factor as a function of time $f(t)$. Now let's say that the length in time of the interpolation is $1$ (you can easily scale this to any interpolation over any time length), and that the length of the acceleration is $a$, and the length of the deceleration is $b$. Then we want the derivative of $f(t)$ to look something like this:
@@ -105,8 +107,6 @@ f(t) =
 \end{cases}
 $$
 
-Here is a graph of $f(t)$ for various values of $a$ and $b$:
+Here is an interactive graph of $f(t)$ and its derivative $f'(t)$ — drag the $a$ and $1 - b$ handles along the bar to explore any acceleration, linear, and deceleration split:
 
-<figure>
-  <img src="/math/images/smooth-interpolation/function.gif" alt="Graph of smooth interpolation curves f(t) for various acceleration and deceleration values a and b" />
-</figure>
+<SmoothInterpolationDemo />

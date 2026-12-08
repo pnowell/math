@@ -1,0 +1,882 @@
+---
+---
+
+<div class="demo-card" data-smooth-interp-demo>
+  <div class="demo-header">
+    <span class="demo-title">Piecewise Smooth Interpolation: f(t) &amp; f&prime;(t)</span>
+    <span class="demo-badge" data-si-badge>Auto-animating a &amp; b — drag handles to explore</span>
+  </div>
+
+  <div
+    class="demo-canvas-wrap"
+    style="aspect-ratio: 16 / 8.2; min-height: 270px; max-height: 410px; cursor: default;"
+    data-si-wrap
+  >
+    <canvas
+      data-si-canvas
+      aria-label="Interactive graph of piecewise smooth interpolation function f(t) and its trapezoidal derivative f'(t)"
+    ></canvas>
+  </div>
+
+  <div class="si-controls">
+    <div class="si-slider-header">
+      <span class="si-slider-title">
+        Partition points on <code>[0, 1]</code>:
+        <span class="si-pill si-pill-a">accel <strong>a</strong> = <code data-si-a>0.25</code></span>
+        <span class="si-pill si-pill-lin">linear = <code data-si-lin>0.50</code></span>
+        <span class="si-pill si-pill-b">decel <strong>b</strong> = <code data-si-b>0.25</code></span>
+      </span>
+      <button type="button" class="nav-pill" data-si-play>Pause</button>
+    </div>
+
+    <div class="si-dual-track" data-si-track role="group" aria-label="Adjust acceleration a and deceleration b">
+      <div class="si-seg si-seg-accel" data-si-seg-a></div>
+      <div class="si-seg si-seg-linear" data-si-seg-lin></div>
+      <div class="si-seg si-seg-decel" data-si-seg-b></div>
+
+      <button
+        type="button"
+        class="si-thumb si-thumb-a"
+        data-si-thumb="a"
+        aria-label="Acceleration end point a"
+      >
+        <span>a</span>
+      </button>
+      <button
+        type="button"
+        class="si-thumb si-thumb-b"
+        data-si-thumb="b"
+        aria-label="Deceleration start point 1 - b"
+      >
+        <span>1&minus;b</span>
+      </button>
+    </div>
+
+    <div class="si-track-ticks">
+      <span>0</span>
+      <span>0.25</span>
+      <span>0.5</span>
+      <span>0.75</span>
+      <span>1</span>
+    </div>
+  </div>
+
+  <div class="demo-readout">
+    <span>
+      Peak velocity: <code data-si-h>h = 2 / (2 &minus; a &minus; b) = 1.333</code>
+    </span>
+    <span class="demo-legend">
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: #f59e0b;"></span>
+        Accel [0, a]
+      </span>
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: #38bdf8;"></span>
+        Linear [a, 1&minus;b]
+      </span>
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: #34d399;"></span>
+        Decel [1&minus;b, 1]
+      </span>
+    </span>
+  </div>
+</div>
+
+<style>
+  .si-controls {
+    padding: 0.95rem 1.15rem 0.85rem;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .si-slider-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+  }
+
+  .si-slider-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .si-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.79rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .si-pill code {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  .si-pill-a {
+    background: rgba(245, 158, 11, 0.16);
+    color: #f59e0b;
+  }
+
+  [data-theme='light'] .si-pill-a {
+    background: rgba(217, 119, 6, 0.12);
+    color: #b45309;
+  }
+
+  .si-pill-lin {
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--accent);
+  }
+
+  .si-pill-b {
+    background: rgba(52, 211, 153, 0.16);
+    color: #34d399;
+  }
+
+  [data-theme='light'] .si-pill-b {
+    background: rgba(5, 150, 105, 0.12);
+    color: #047857;
+  }
+
+  .si-dual-track {
+    position: relative;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    margin: 0 10px;
+  }
+
+  .si-seg {
+    position: absolute;
+    top: 50%;
+    height: 8px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .si-seg-accel {
+    left: 0;
+    border-radius: 999px 0 0 999px;
+    background: #f59e0b;
+  }
+
+  .si-seg-linear {
+    background: #38bdf8;
+  }
+
+  .si-seg-decel {
+    right: 0;
+    border-radius: 0 999px 999px 0;
+    background: #34d399;
+  }
+
+  [data-theme='light'] .si-seg-accel {
+    background: #d97706;
+  }
+
+  [data-theme='light'] .si-seg-linear {
+    background: #0284c7;
+  }
+
+  [data-theme='light'] .si-seg-decel {
+    background: #059669;
+  }
+
+  .si-thumb {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2.5px solid var(--bg-deep);
+    cursor: grab;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    transition: transform 0.1s ease;
+    padding: 0;
+  }
+
+  .si-thumb:active {
+    cursor: grabbing;
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+
+  .si-thumb span {
+    position: absolute;
+    top: -19px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .si-thumb-a {
+    background: #f59e0b;
+    color: #f59e0b;
+  }
+
+  [data-theme='light'] .si-thumb-a {
+    background: #d97706;
+    color: #b45309;
+  }
+
+  .si-thumb-b {
+    background: #34d399;
+    color: #34d399;
+  }
+
+  [data-theme='light'] .si-thumb-b {
+    background: #059669;
+    color: #047857;
+  }
+
+  .si-track-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    margin: -0.25rem 10px 0;
+  }
+</style>
+
+<script>
+  function evalSmooth(t: number, a: number, b: number): { f: number; fp: number; h: number } {
+    const h = 2 / (2 - a - b);
+    const x2 = 1 - b;
+    if (a > 0 && t < a) {
+      return { f: (h / (2 * a)) * t * t, fp: (h * t) / a, h };
+    }
+    if (t < x2 || b <= 0) {
+      return { f: h * t - (h * a) / 2, fp: h, h };
+    }
+    const u = 1 - t;
+    return { f: 1 - (h / (2 * b)) * u * u, fp: (h * u) / b, h };
+  }
+
+  function initSmoothInterpDemo(root: HTMLElement) {
+    const wrap = root.querySelector<HTMLElement>('[data-si-wrap]');
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-si-canvas]');
+    const track = root.querySelector<HTMLElement>('[data-si-track]');
+    const segA = root.querySelector<HTMLElement>('[data-si-seg-a]');
+    const segLin = root.querySelector<HTMLElement>('[data-si-seg-lin]');
+    const segB = root.querySelector<HTMLElement>('[data-si-seg-b]');
+    const thumbA = root.querySelector<HTMLButtonElement>('[data-si-thumb="a"]');
+    const thumbB = root.querySelector<HTMLButtonElement>('[data-si-thumb="b"]');
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-si-play]');
+    const badge = root.querySelector<HTMLElement>('[data-si-badge]');
+    const aRead = root.querySelector<HTMLElement>('[data-si-a]');
+    const linRead = root.querySelector<HTMLElement>('[data-si-lin]');
+    const bRead = root.querySelector<HTMLElement>('[data-si-b]');
+    const hRead = root.querySelector<HTMLElement>('[data-si-h]');
+
+    if (!wrap || !canvas || !track || !thumbA || !thumbB || !playBtn) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 700;
+    let height = 400;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    // Partition points on [0, 1]: x1 = a, x2 = 1 - b, always 0 <= x1 <= x2 <= 1
+    let x1 = 0.22;
+    let x2 = 0.85;
+    // Much larger speed separation (~5.3x): slow x2 sweeps across [0.04, 1],
+    // while fast x1 bounces back and forth inside the moving interval [0, x2].
+    let vx1 = 0.33;
+    let vx2 = -0.062;
+
+    let animatingParams = true;
+    let activeThumb: 'a' | 'b' | null = null;
+    // Continuous motion preview clock in [0, 1] (with a slight dwell at ends)
+    let motionClock = 0;
+
+    function syncSliderUI() {
+      const a = x1;
+      const b = 1 - x2;
+      const lin = Math.max(0, x2 - x1);
+      const h = 2 / (2 - a - b);
+
+      const p1 = `${(x1 * 100).toFixed(2)}%`;
+      const p2 = `${(x2 * 100).toFixed(2)}%`;
+      const wLin = `${(lin * 100).toFixed(2)}%`;
+      const wB = `${(b * 100).toFixed(2)}%`;
+
+      thumbA!.style.left = p1;
+      thumbB!.style.left = p2;
+      if (segA) segA.style.width = p1;
+      if (segLin) {
+        segLin.style.left = p1;
+        segLin.style.width = wLin;
+      }
+      if (segB) segB.style.width = wB;
+
+      // Prevent overlapping labels when x1 and x2 are very close
+      const close = x2 - x1 < 0.09;
+      thumbA!.style.zIndex = activeThumb === 'a' ? '4' : '2';
+      thumbB!.style.zIndex = activeThumb === 'b' ? '4' : '3';
+      const spanA = thumbA!.querySelector('span');
+      const spanB = thumbB!.querySelector('span');
+      if (spanA) spanA.style.transform = close ? 'translateX(-10px)' : '';
+      if (spanB) spanB.style.transform = close ? 'translateX(12px)' : '';
+
+      if (aRead) aRead.textContent = a.toFixed(2);
+      if (linRead) linRead.textContent = lin.toFixed(2);
+      if (bRead) bRead.textContent = b.toFixed(2);
+      if (hRead) hRead.textContent = `h = 2 / (2 − a − b) = ${h.toFixed(3)}`;
+      playBtn!.textContent = animatingParams ? 'Pause' : 'Play';
+      if (badge) {
+        badge.dataset.active = animatingParams ? 'false' : 'true';
+        badge.textContent = animatingParams
+          ? 'Auto-animating a & b — drag handles or pause to run tracers'
+          : 'Paused — tracers active (click Play to auto-animate a & b)';
+      }
+    }
+
+    function stopAuto() {
+      if (animatingParams) {
+        animatingParams = false;
+        motionClock = 0;
+        syncSliderUI();
+      }
+    }
+
+    function valueFromTrackX(clientX: number): number {
+      const rect = track!.getBoundingClientRect();
+      if (rect.width <= 0) return 0;
+      return Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1);
+    }
+
+    function setThumbFromPointer(clientX: number) {
+      const val = Math.round(valueFromTrackX(clientX) * 200) / 200;
+      if (activeThumb === 'a') {
+        x1 = Math.min(Math.max(val, 0), x2);
+      } else if (activeThumb === 'b') {
+        x2 = Math.max(Math.min(val, 1), x1);
+      }
+      syncSliderUI();
+      draw();
+    }
+
+    track.addEventListener('pointerdown', (e) => {
+      stopAuto();
+      const targetThumb = (e.target as HTMLElement).closest<HTMLElement>('[data-si-thumb]');
+      if (targetThumb) {
+        activeThumb = targetThumb.dataset.siThumb as 'a' | 'b';
+      } else {
+        const val = valueFromTrackX(e.clientX);
+        // Pick whichever handle is closer; if both sit at the exact same point, move in the click direction
+        const dA = Math.abs(val - x1);
+        const dB = Math.abs(val - x2);
+        if (Math.abs(dA - dB) < 1e-4) {
+          activeThumb = val < x1 ? 'a' : 'b';
+        } else {
+          activeThumb = dA < dB ? 'a' : 'b';
+        }
+      }
+      track.setPointerCapture(e.pointerId);
+      setThumbFromPointer(e.clientX);
+    });
+
+    track.addEventListener('pointermove', (e) => {
+      if (!activeThumb) return;
+      setThumbFromPointer(e.clientX);
+    });
+
+    const endDrag = () => {
+      activeThumb = null;
+    };
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
+
+    playBtn.addEventListener('click', () => {
+      animatingParams = !animatingParams;
+      if (!animatingParams) {
+        motionClock = 0;
+      }
+      syncSliderUI();
+      draw();
+    });
+
+    function resize() {
+      const rect = wrap!.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * dpr);
+      canvas!.height = Math.round(height * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function step(dt: number) {
+      if (animatingParams) {
+        // Slow handle (1 - b) sweeps smoothly across [0.04, 1.0]
+        x2 += vx2 * dt;
+        if (x2 >= 1) {
+          x2 = 1;
+          vx2 = -Math.abs(vx2);
+        } else if (x2 <= 0.04) {
+          x2 = 0.04;
+          vx2 = Math.abs(vx2);
+        }
+
+        // Fast handle (a) bounces within [0, x2]; only a reverses when catching x2
+        x1 += vx1 * dt;
+        if (x1 <= 0) {
+          x1 = 0;
+          vx1 = Math.abs(vx1);
+        } else if (x1 >= x2) {
+          x1 = x2;
+          vx1 = -Math.abs(vx1);
+        }
+        syncSliderUI();
+      } else {
+        // Only advance tracers when a & b are paused
+        motionClock = (motionClock + dt) % 2.6;
+      }
+    }
+
+    function getPreviewT(): number {
+      // 2.6s loop: 0.25s dwell at 0, 1.85s move 0 -> 1, 0.5s dwell at 1
+      if (motionClock < 0.25) return 0;
+      if (motionClock < 2.1) return (motionClock - 0.25) / 1.85;
+      return 1;
+    }
+
+    function draw() {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      const pal = isLight
+        ? {
+            bg: '#ffffff',
+            grid: 'rgba(15, 23, 42, 0.08)',
+            axis: 'rgba(15, 23, 42, 0.45)',
+            text: '#0f172a',
+            muted: '#64748b',
+            ref: 'rgba(15, 23, 42, 0.22)',
+            accel: '#d97706',
+            accelFill: 'rgba(217, 119, 6, 0.14)',
+            linear: '#0284c7',
+            linearFill: 'rgba(2, 132, 199, 0.12)',
+            decel: '#059669',
+            decelFill: 'rgba(5, 150, 105, 0.14)',
+            cursor: 'rgba(15, 23, 42, 0.35)',
+            trackBg: 'rgba(15, 23, 42, 0.08)',
+          }
+        : {
+            bg: '#0d1526',
+            grid: 'rgba(148, 163, 184, 0.1)',
+            axis: 'rgba(203, 213, 225, 0.5)',
+            text: '#f1f5f9',
+            muted: '#94a3b8',
+            ref: 'rgba(148, 163, 184, 0.26)',
+            accel: '#fbbf24',
+            accelFill: 'rgba(251, 191, 36, 0.16)',
+            linear: '#38bdf8',
+            linearFill: 'rgba(56, 189, 248, 0.15)',
+            decel: '#34d399',
+            decelFill: 'rgba(52, 211, 153, 0.16)',
+            cursor: 'rgba(248, 250, 252, 0.42)',
+            trackBg: 'rgba(148, 163, 184, 0.16)',
+          };
+
+      const a = x1;
+      const b = 1 - x2;
+      const h = 2 / (2 - a - b);
+      const showTracers = !animatingParams;
+      const tNow = getPreviewT();
+      const nowEval = evalSmooth(tNow, a, b);
+
+      ctx!.fillStyle = pal.bg;
+      ctx!.fillRect(0, 0, width, height);
+
+      const compact = width < 520;
+      const padL = compact ? 34 : 44;
+      const padT = 30;
+      const padB = 34;
+      const gap = compact ? 28 : 40;
+      // Reserve space on the far right for the vertical Smoothed + Linear tracer rails
+      const railGap = compact ? 16 : 22;
+      const railSpacing = compact ? 22 : 28;
+      const padR = railGap + railSpacing + (compact ? 22 : 28);
+
+      const singleW = Math.max(90, (width - padL - padR - gap) * 0.5);
+      const plotH = Math.max(120, height - padT - padB);
+
+      // Left-to-right causal layout: Velocity f'(t) -> Position f(t) -> Vertical Tracer Rail
+      const velPlot = { x: padL, y: padT, w: singleW, h: plotH };
+      const posPlot = { x: padL + singleW + gap, y: padT, w: singleW, h: plotH };
+      const smoothRailX = posPlot.x + posPlot.w + railGap;
+      const linearRailX = smoothRailX + railSpacing;
+
+      const drawAxes = (
+        box: { x: number; y: number; w: number; h: number },
+        title: string,
+        yMax: number,
+        yTicks: number[]
+      ) => {
+        ctx!.strokeStyle = pal.grid;
+        ctx!.lineWidth = 1;
+        ctx!.beginPath();
+        for (let i = 0; i <= 4; i++) {
+          const gx = box.x + (box.w * i) / 4;
+          ctx!.moveTo(gx, box.y);
+          ctx!.lineTo(gx, box.y + box.h);
+        }
+        for (const yt of yTicks) {
+          const gy = box.y + box.h * (1 - yt / yMax);
+          ctx!.moveTo(box.x, gy);
+          ctx!.lineTo(box.x + box.w, gy);
+        }
+        ctx!.stroke();
+
+        ctx!.strokeStyle = pal.axis;
+        ctx!.lineWidth = 1.25;
+        ctx!.beginPath();
+        ctx!.moveTo(box.x, box.y);
+        ctx!.lineTo(box.x, box.y + box.h);
+        ctx!.lineTo(box.x + box.w, box.y + box.h);
+        ctx!.stroke();
+
+        ctx!.fillStyle = pal.text;
+        ctx!.font = '600 13px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx!.textAlign = 'left';
+        ctx!.textBaseline = 'bottom';
+        ctx!.fillText(title, box.x, box.y - 8);
+
+        ctx!.fillStyle = pal.muted;
+        ctx!.font = '500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx!.textAlign = 'right';
+        ctx!.textBaseline = 'middle';
+        for (const yt of yTicks) {
+          const gy = box.y + box.h * (1 - yt / yMax);
+          ctx!.fillText(yt.toFixed(1).replace(/\.0$/, ''), box.x - 6, gy);
+        }
+        ctx!.textAlign = 'center';
+        ctx!.textBaseline = 'top';
+        ctx!.fillText('0', box.x, box.y + box.h + 6);
+        ctx!.fillText('0.5', box.x + box.w * 0.5, box.y + box.h + 6);
+        ctx!.fillText('1', box.x + box.w, box.y + box.h + 6);
+      };
+
+      // ================= LEFT PLOT: f'(t) TRAPEZOID =================
+      drawAxes(velPlot, "Velocity  f'(t)  (area = 1)", 2.1, [0, 0.5, 1, 1.5, 2]);
+
+      const vX = (t: number) => velPlot.x + t * velPlot.w;
+      const vY = (v: number) => velPlot.y + (1 - v / 2.1) * velPlot.h;
+
+      if (a > 0.001) {
+        ctx!.fillStyle = pal.accelFill;
+        ctx!.beginPath();
+        ctx!.moveTo(vX(0), vY(0));
+        ctx!.lineTo(vX(a), vY(h));
+        ctx!.lineTo(vX(a), vY(0));
+        ctx!.closePath();
+        ctx!.fill();
+      }
+      if (x2 - a > 0.001) {
+        ctx!.fillStyle = pal.linearFill;
+        ctx!.beginPath();
+        ctx!.moveTo(vX(a), vY(0));
+        ctx!.lineTo(vX(a), vY(h));
+        ctx!.lineTo(vX(x2), vY(h));
+        ctx!.lineTo(vX(x2), vY(0));
+        ctx!.closePath();
+        ctx!.fill();
+      }
+      if (b > 0.001) {
+        ctx!.fillStyle = pal.decelFill;
+        ctx!.beginPath();
+        ctx!.moveTo(vX(x2), vY(0));
+        ctx!.lineTo(vX(x2), vY(h));
+        ctx!.lineTo(vX(1), vY(0));
+        ctx!.closePath();
+        ctx!.fill();
+      }
+
+      // Dashed horizontal guide for h
+      ctx!.save();
+      ctx!.strokeStyle = pal.ref;
+      ctx!.lineWidth = 1;
+      ctx!.setLineDash([3, 3]);
+      ctx!.beginPath();
+      ctx!.moveTo(velPlot.x, vY(h));
+      ctx!.lineTo(vX(x2), vY(h));
+      ctx!.stroke();
+      ctx!.restore();
+
+      ctx!.lineWidth = 2.5;
+      ctx!.lineCap = 'round';
+      if (a > 0.001) {
+        ctx!.strokeStyle = pal.accel;
+        ctx!.beginPath();
+        ctx!.moveTo(vX(0), vY(0));
+        ctx!.lineTo(vX(a), vY(h));
+        ctx!.stroke();
+      }
+      if (x2 - a > 0.001) {
+        ctx!.strokeStyle = pal.linear;
+        ctx!.beginPath();
+        ctx!.moveTo(vX(a), vY(h));
+        ctx!.lineTo(vX(x2), vY(h));
+        ctx!.stroke();
+      }
+      if (b > 0.001) {
+        ctx!.strokeStyle = pal.decel;
+        ctx!.beginPath();
+        ctx!.moveTo(vX(x2), vY(h));
+        ctx!.lineTo(vX(1), vY(0));
+        ctx!.stroke();
+      }
+
+      if (showTracers) {
+        ctx!.save();
+        ctx!.strokeStyle = pal.cursor;
+        ctx!.lineWidth = 1;
+        ctx!.beginPath();
+        ctx!.moveTo(vX(tNow), velPlot.y);
+        ctx!.lineTo(vX(tNow), velPlot.y + velPlot.h);
+        ctx!.stroke();
+        ctx!.restore();
+
+        const dotColor = tNow < a ? pal.accel : tNow < x2 ? pal.linear : pal.decel;
+        ctx!.fillStyle = dotColor;
+        ctx!.beginPath();
+        ctx!.arc(vX(tNow), vY(nowEval.fp), 4.5, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = pal.bg;
+        ctx!.lineWidth = 1.5;
+        ctx!.stroke();
+      }
+
+      // ================= RIGHT PLOT: f(t) POSITION =================
+      drawAxes(posPlot, 'Position  f(t)', 1, [0, 0.25, 0.5, 0.75, 1]);
+
+      const fX = (t: number) => posPlot.x + t * posPlot.w;
+      const fY = (v: number) => posPlot.y + (1 - v) * posPlot.h;
+
+      // Linear reference diagonal y = t
+      ctx!.save();
+      ctx!.strokeStyle = pal.ref;
+      ctx!.lineWidth = 1.25;
+      ctx!.setLineDash([5, 5]);
+      ctx!.beginPath();
+      ctx!.moveTo(fX(0), fY(0));
+      ctx!.lineTo(fX(1), fY(1));
+      ctx!.stroke();
+      ctx!.restore();
+
+      // Dotted crosshairs at transition points a and 1 - b
+      const drawCrosshair = (tPt: number, color: string) => {
+        const yPt = evalSmooth(tPt, a, b).f;
+        const sx = fX(tPt);
+        const sy = fY(yPt);
+        ctx!.save();
+        ctx!.strokeStyle = color;
+        ctx!.globalAlpha = 0.5;
+        ctx!.lineWidth = 1.1;
+        ctx!.setLineDash([3, 3]);
+        ctx!.beginPath();
+        ctx!.moveTo(sx, posPlot.y + posPlot.h);
+        ctx!.lineTo(sx, sy);
+        ctx!.lineTo(posPlot.x, sy);
+        ctx!.stroke();
+        ctx!.restore();
+      };
+      if (a > 0.005) drawCrosshair(a, pal.accel);
+      if (b > 0.005) drawCrosshair(x2, pal.decel);
+
+      // Draw piecewise curve f(t) in three color-coded segments
+      const drawSegment = (t0: number, t1: number, color: string) => {
+        if (t1 - t0 <= 1e-4) return;
+        const steps = Math.max(8, Math.ceil((t1 - t0) * 90));
+        ctx!.strokeStyle = color;
+        ctx!.lineWidth = 2.75;
+        ctx!.lineCap = 'round';
+        ctx!.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const tt = t0 + ((t1 - t0) * i) / steps;
+          const yy = evalSmooth(tt, a, b).f;
+          const sx = fX(tt);
+          const sy = fY(yy);
+          if (i === 0) ctx!.moveTo(sx, sy);
+          else ctx!.lineTo(sx, sy);
+        }
+        ctx!.stroke();
+      };
+      drawSegment(0, a, pal.accel);
+      drawSegment(a, x2, pal.linear);
+      drawSegment(x2, 1, pal.decel);
+
+      // Transition point dots
+      const drawKnot = (tPt: number, color: string) => {
+        const sx = fX(tPt);
+        const sy = fY(evalSmooth(tPt, a, b).f);
+        ctx!.fillStyle = color;
+        ctx!.beginPath();
+        ctx!.arc(sx, sy, 4.5, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = pal.bg;
+        ctx!.lineWidth = 1.5;
+        ctx!.stroke();
+      };
+      if (a > 0.005) drawKnot(a, pal.accel);
+      if (b > 0.005) drawKnot(x2, pal.decel);
+
+      // ================= FAR-RIGHT VERTICAL TRACER RAILS =================
+      // Draw subtle vertical rail tracks (always visible as visual anchor; active when paused)
+      const drawRailTrack = (rx: number, label: string) => {
+        ctx!.strokeStyle = pal.trackBg;
+        ctx!.lineWidth = 4;
+        ctx!.lineCap = 'round';
+        ctx!.beginPath();
+        ctx!.moveTo(rx, posPlot.y);
+        ctx!.lineTo(rx, posPlot.y + posPlot.h);
+        ctx!.stroke();
+
+        ctx!.fillStyle = pal.muted;
+        ctx!.font = '600 10px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx!.textAlign = 'center';
+        ctx!.textBaseline = 'top';
+        ctx!.fillText(label, rx, posPlot.y + posPlot.h + 7);
+      };
+      drawRailTrack(smoothRailX, 'f(t)');
+      drawRailTrack(linearRailX, 'lin');
+
+      if (showTracers) {
+        const smoothY = fY(nowEval.f);
+        const linearY = fY(tNow);
+        const curX = fX(tNow);
+        const smoothColor = tNow < a ? pal.accel : tNow < x2 ? pal.linear : pal.decel;
+
+        // Vertical time line on f(t)
+        ctx!.save();
+        ctx!.strokeStyle = pal.cursor;
+        ctx!.lineWidth = 1;
+        ctx!.beginPath();
+        ctx!.moveTo(curX, posPlot.y);
+        ctx!.lineTo(curX, posPlot.y + posPlot.h);
+        ctx!.stroke();
+        ctx!.restore();
+
+        // Horizontal connector from the dot on f(t) straight to the Smoothed vertical rail
+        ctx!.save();
+        ctx!.strokeStyle = smoothColor;
+        ctx!.globalAlpha = 0.7;
+        ctx!.lineWidth = 1.4;
+        ctx!.setLineDash([4, 3]);
+        ctx!.beginPath();
+        ctx!.moveTo(curX, smoothY);
+        ctx!.lineTo(smoothRailX, smoothY);
+        ctx!.stroke();
+        ctx!.restore();
+
+        // Subtle horizontal connector from the linear diagonal straight to the Linear rail
+        ctx!.save();
+        ctx!.strokeStyle = pal.ref;
+        ctx!.lineWidth = 1.1;
+        ctx!.setLineDash([3, 3]);
+        ctx!.beginPath();
+        ctx!.moveTo(curX, linearY);
+        ctx!.lineTo(linearRailX, linearY);
+        ctx!.stroke();
+        ctx!.restore();
+
+        // Dot on f(t) curve
+        ctx!.fillStyle = smoothColor;
+        ctx!.beginPath();
+        ctx!.arc(curX, smoothY, 4.5, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = pal.bg;
+        ctx!.lineWidth = 1.5;
+        ctx!.stroke();
+
+        // Linear dot on linear diagonal
+        ctx!.fillStyle = pal.muted;
+        ctx!.beginPath();
+        ctx!.arc(curX, linearY, 3.2, 0, Math.PI * 2);
+        ctx!.fill();
+
+        // Smoothed tracer dot on vertical f(t) rail
+        ctx!.fillStyle = smoothColor;
+        ctx!.beginPath();
+        ctx!.arc(smoothRailX, smoothY, 6.5, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = pal.bg;
+        ctx!.lineWidth = 1.75;
+        ctx!.stroke();
+
+        // Linear reference tracer dot on vertical lin rail
+        ctx!.fillStyle = pal.muted;
+        ctx!.beginPath();
+        ctx!.arc(linearRailX, linearY, 5.5, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.strokeStyle = pal.bg;
+        ctx!.lineWidth = 1.5;
+        ctx!.stroke();
+      }
+    }
+
+    let rafId = 0;
+    let lastTs = 0;
+    let visible = true;
+
+    function loop(ts: number) {
+      if (!visible) {
+        rafId = 0;
+        return;
+      }
+      if (lastTs === 0) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+
+      step(dt);
+      draw();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+        if (visible && !rafId) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(root);
+
+    const mo = new MutationObserver(draw);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    resize();
+    syncSliderUI();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-smooth-interp-demo]').forEach(initSmoothInterpDemo);
+</script>

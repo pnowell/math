@@ -518,7 +518,7 @@ a:hover {
   min-height: 280px;
   max-height: 460px;
   cursor: crosshair;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
 }
 
