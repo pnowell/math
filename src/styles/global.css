@@ -154,6 +154,16 @@ a:hover {
   text-decoration: none;
 }
 
+.nav-pill:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
 /* Hero & Index */
 .hero {
   margin-bottom: 2.25rem;

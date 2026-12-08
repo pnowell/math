@@ -8,6 +8,8 @@ tags:
   - geometry
 ---
 
+import PointSmoothingDemo from '../../components/demos/PointSmoothingDemo.astro';
+
 This is the second part of a method to smooth out sequences of points such that they maintain their rough shape, but lose all the high-frequency noise. Refer to [Part 1](/math/posts/2005-06-12-smoothing-sequence-of-points-part-1/) for definitions and background.
 
 The second special case we'll consider is a zig-zag pattern, where the angle between consecutive points is always the same, the distance is consistent, and all the points are coplanar.
@@ -56,17 +58,9 @@ $$
 a = \frac{5}{8}, \qquad b = \frac{1}{16}
 $$
 
-Here's a couple of demos that show the effects of this filter over 30 iterations. Each point alternates in color from blue to red, so that you can see the concentration of points along the line list. The first is like the points generated from a character swinging a weapon around in a circle, with infrequent samples. If you lay down 4 or 5 points per sample (along the straight lines between the samples), and then apply the filter, you'll get results like this:
+Here's an interactive demo showing the effects of this filter over 30 iterations. Each segment alternates in color from blue to red so that you can see the concentration of points along the line list. In **Demo** mode, it cycles through a coarsely sampled weapon swing (4 or 5 points laid along straight chords between infrequent samples), a noisy winding curve where high-frequency jitter disappears while the overall shape is preserved, and a coplanar zig-zag that flattens in a single pass. Switch to **Manual** mode to click out your own sequence of points, run the filter, and scrub through each iteration.
 
-<figure>
-  <img src="/math/images/smoothing-sequence-of-points-part-2/spin-demo.gif" alt="Smoothing filter applied to a coarsely sampled weapon swing arc" />
-</figure>
-
-The next example is more of a noisy data set, and you can see how the noise gets eliminated while the general shape is preserved:
-
-<figure>
-  <img src="/math/images/smoothing-sequence-of-points-part-2/noise-demo.gif" alt="Smoothing filter removing high-frequency noise while preserving overall curve shape" />
-</figure>
+<PointSmoothingDemo />
 
 So finally, the filter that accomplishes both of our goals is
 

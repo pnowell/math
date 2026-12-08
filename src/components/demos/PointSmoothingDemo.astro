@@ -1,0 +1,742 @@
+---
+---
+
+<div class="demo-card" data-ps-demo>
+  <div class="demo-header">
+    <span class="demo-title">5-Point Smoothing Filter: (-1, 4, 10, 4, -1) / 16</span>
+    <div style="display: flex; align-items: center; gap: 0.45rem;">
+      <span class="demo-badge" data-ps-badge data-active="false">Demo mode</span>
+      <button type="button" class="nav-pill" data-ps-mode>Switch to Manual</button>
+    </div>
+  </div>
+
+  <div
+    class="demo-canvas-wrap"
+    style="aspect-ratio: 16 / 10; min-height: 290px; max-height: 460px; cursor: default;"
+    data-ps-wrap
+  >
+    <canvas
+      data-ps-canvas
+      aria-label="Interactive demonstration of iterative 5-point polyline smoothing"
+    ></canvas>
+  </div>
+
+  <div class="demo-controls" style="grid-template-columns: 1fr auto; gap: 0.85rem 1.25rem;">
+    <label class="demo-control" data-ps-slider-wrap>
+      <span class="demo-control-label">
+        <strong>Smoothing iterations</strong>
+        <span class="demo-control-value" data-ps-iter-val>0 / 30</span>
+      </span>
+      <input type="range" min="0" max="30" step="1" value="0" data-ps-slider />
+    </label>
+
+    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <!-- Demo-mode controls -->
+      <button type="button" class="nav-pill" data-ps-next>Next curve</button>
+      <button type="button" class="nav-pill" data-ps-play>Pause</button>
+      <!-- Manual-mode controls -->
+      <button type="button" class="nav-pill" data-ps-undo hidden>Undo</button>
+      <button type="button" class="nav-pill" data-ps-smooth hidden>Smooth</button>
+    </div>
+  </div>
+
+  <div class="demo-readout">
+    <code data-ps-readout>Weapon swing (coarse samples) — Iteration 0 / 30</code>
+    <span class="demo-legend">
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: #38bdf8;"></span>
+        <span class="demo-swatch" style="background: #f87171;"></span>
+        Alternating segments
+      </span>
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: rgba(148, 163, 184, 0.55);"></span>
+        Original (iter 0)
+      </span>
+    </span>
+  </div>
+</div>
+
+<script>
+  interface Pt {
+    x: number;
+    y: number;
+  }
+
+  const MAX_ITER = 30;
+
+  // One iteration of the (-1, 4, 10, 4, -1) / 16 filter.
+  // Endpoints are anchored; neighbors (i = 1, n - 2) use (1, 2, 1) / 4 so both
+  // straight lines and coplanar zig-zags behave cleanly with zero boundary overshoot.
+  function smoothOnce(pts: Pt[]): Pt[] {
+    const n = pts.length;
+    if (n < 3) return pts.map((p) => ({ ...p }));
+    const out: Pt[] = new Array(n);
+    out[0] = { ...pts[0] };
+    out[n - 1] = { ...pts[n - 1] };
+
+    if (n >= 3) {
+      out[1] = {
+        x: (pts[0].x + 2 * pts[1].x + pts[2].x) * 0.25,
+        y: (pts[0].y + 2 * pts[1].y + pts[2].y) * 0.25,
+      };
+      out[n - 2] = {
+        x: (pts[n - 3].x + 2 * pts[n - 2].x + pts[n - 1].x) * 0.25,
+        y: (pts[n - 3].y + 2 * pts[n - 2].y + pts[n - 1].y) * 0.25,
+      };
+    }
+
+    for (let i = 2; i <= n - 3; i++) {
+      out[i] = {
+        x:
+          (-pts[i - 2].x +
+            4 * pts[i - 1].x +
+            10 * pts[i].x +
+            4 * pts[i + 1].x -
+            pts[i + 2].x) /
+          16,
+        y:
+          (-pts[i - 2].y +
+            4 * pts[i - 1].y +
+            10 * pts[i].y +
+            4 * pts[i + 1].y -
+            pts[i + 2].y) /
+          16,
+      };
+    }
+    return out;
+  }
+
+  function buildHistory(base: Pt[]): Pt[][] {
+    const hist: Pt[][] = [base.map((p) => ({ ...p }))];
+    let cur = hist[0];
+    for (let k = 1; k <= MAX_ITER; k++) {
+      cur = smoothOnce(cur);
+      hist.push(cur);
+    }
+    return hist;
+  }
+
+  // Generators produce normalized points in [-1, 1] x [-1, 1]
+  function genWeaponSwing(): { name: string; pts: Pt[] } {
+    // Coarsely sampled ~1.65-turn circular weapon arc, 5 subdivided points per chord
+    const coarse: Pt[] = [];
+    const totalSamples = 10;
+    const startAngle = Math.PI * 0.85;
+    const endAngle = startAngle - Math.PI * 3.15;
+    for (let i = 0; i < totalSamples; i++) {
+      const u = i / (totalSamples - 1);
+      const a = startAngle + (endAngle - startAngle) * u;
+      const r = 0.78 - 0.16 * u + 0.04 * Math.sin(u * Math.PI * 2);
+      coarse.push({
+        x: Math.cos(a) * r * 1.15,
+        y: Math.sin(a) * r * 0.92,
+      });
+    }
+
+    const subdiv = 5;
+    const pts: Pt[] = [];
+    for (let i = 0; i < coarse.length - 1; i++) {
+      const p0 = coarse[i];
+      const p1 = coarse[i + 1];
+      const count = i === coarse.length - 2 ? subdiv : subdiv - 1;
+      for (let j = 0; j <= count; j++) {
+        const t = j / subdiv;
+        pts.push({
+          x: p0.x + (p1.x - p0.x) * t,
+          y: p0.y + (p1.y - p0.y) * t,
+        });
+      }
+    }
+    return { name: 'Weapon swing (coarse samples)', pts };
+  }
+
+  function genNoisyCurve(): { name: string; pts: Pt[] } {
+    // Winding smooth base curve + high-frequency noise (like noise-demo.gif)
+    const anchors: Pt[] = [
+      { x: -0.95, y: 0.72 },
+      { x: -0.92, y: 0.12 },
+      { x: -0.68, y: -0.68 },
+      { x: 0.1, y: -0.78 },
+      { x: 0.78, y: -0.45 },
+      { x: 0.82, y: 0.08 },
+      { x: 0.05, y: -0.22 },
+      { x: -0.34, y: 0.16 },
+      { x: 0.25, y: 0.44 },
+      { x: 0.92, y: 0.62 },
+      { x: 0.52, y: 0.82 },
+      { x: -0.35, y: 0.62 },
+    ];
+
+    // Sample Catmull-Rom-ish smooth curve through anchors
+    const raw: Pt[] = [];
+    const stepsPerSeg = 6;
+    for (let i = 0; i < anchors.length - 1; i++) {
+      const p0 = anchors[Math.max(0, i - 1)];
+      const p1 = anchors[i];
+      const p2 = anchors[i + 1];
+      const p3 = anchors[Math.min(anchors.length - 1, i + 2)];
+      const endJ = i === anchors.length - 2 ? stepsPerSeg : stepsPerSeg - 1;
+      for (let j = 0; j <= endJ; j++) {
+        const t = j / stepsPerSeg;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const x =
+          0.5 *
+          (2 * p1.x +
+            (-p0.x + p2.x) * t +
+            (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+            (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+        const y =
+          0.5 *
+          (2 * p1.y +
+            (-p0.y + p2.y) * t +
+            (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+            (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+        raw.push({ x, y });
+      }
+    }
+
+    // Add fresh high-frequency alternating + random jitter to interior points
+    const pts: Pt[] = raw.map((p, i) => {
+      if (i === 0 || i === raw.length - 1) return { ...p };
+      const prev = raw[i - 1];
+      const next = raw[i + 1];
+      let tx = next.x - prev.x;
+      let ty = next.y - prev.y;
+      const len = Math.hypot(tx, ty) || 1;
+      const nx = -ty / len;
+      const ny = tx / len;
+      const alt = i % 2 === 0 ? 1 : -1;
+      const amp = 0.055 + Math.random() * 0.065;
+      const jitterAlong = (Math.random() - 0.5) * 0.03;
+      return {
+        x: p.x + nx * alt * amp + (tx / len) * jitterAlong,
+        y: p.y + ny * alt * amp + (ty / len) * jitterAlong,
+      };
+    });
+
+    return { name: 'Noisy curve', pts };
+  }
+
+  function genZigZag(): { name: string; pts: Pt[] } {
+    // Classic coplanar zig-zag: flattens onto the straight centerline in 1 iteration!
+    const count = 25;
+    const pts: Pt[] = [];
+    const amp = 0.34;
+    for (let i = 0; i < count; i++) {
+      const u = i / (count - 1);
+      const x = -0.96 + 1.92 * u;
+      const y = (i % 2 === 0 ? 1 : -1) * amp;
+      pts.push({ x, y });
+    }
+    return { name: 'Coplanar zig-zag (flattens in 1 pass)', pts };
+  }
+
+  const GENERATORS = [genWeaponSwing, genNoisyCurve, genZigZag];
+
+  function initPointSmoothingDemo(root: HTMLElement) {
+    const wrap = root.querySelector<HTMLElement>('[data-ps-wrap]');
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-ps-canvas]');
+    const badge = root.querySelector<HTMLElement>('[data-ps-badge]');
+    const modeBtn = root.querySelector<HTMLButtonElement>('[data-ps-mode]');
+    const nextBtn = root.querySelector<HTMLButtonElement>('[data-ps-next]');
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-ps-play]');
+    const undoBtn = root.querySelector<HTMLButtonElement>('[data-ps-undo]');
+    const smoothBtn = root.querySelector<HTMLButtonElement>('[data-ps-smooth]');
+    const slider = root.querySelector<HTMLInputElement>('[data-ps-slider]');
+    const iterVal = root.querySelector<HTMLElement>('[data-ps-iter-val]');
+    const readout = root.querySelector<HTMLElement>('[data-ps-readout]');
+
+    if (
+      !wrap ||
+      !canvas ||
+      !modeBtn ||
+      !nextBtn ||
+      !playBtn ||
+      !undoBtn ||
+      !smoothBtn ||
+      !slider
+    )
+      return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 720;
+    let height = 430;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    type Mode = 'demo' | 'manual';
+    let mode: Mode = 'demo';
+
+    // Demo-mode state machine
+    let genIdx = 0;
+    let curveName = '';
+    let history: Pt[][] = [];
+    let currentIter = 0;
+    let demoPlaying = true;
+    type DemoStage = 'hold-start' | 'smoothing' | 'hold-end';
+    let demoStage: DemoStage = 'hold-start';
+    let stageTimer = 0;
+
+    // Manual-mode state
+    type ManualStage = 'drawing' | 'animating' | 'done';
+    let manualStage: ManualStage = 'drawing';
+    let manualPts: Pt[] = [];
+    let hoverNorm: Pt | null = null;
+    let manualAnimTimer = 0;
+
+    // Coordinate transform: fit [-1.15, 1.15] horizontally and [-1.02, 1.02] vertically
+    function getTransform() {
+      const pad = 22;
+      const availW = Math.max(80, width - pad * 2);
+      const availH = Math.max(80, height - pad * 2);
+      const scale = Math.min(availW / 2.4, availH / 2.08);
+      return { cx: width * 0.5, cy: height * 0.5, scale };
+    }
+
+    function toCanvas(p: Pt): Pt {
+      const { cx, cy, scale } = getTransform();
+      return { x: cx + p.x * scale, y: cy - p.y * scale };
+    }
+
+    function toNorm(px: number, py: number): Pt {
+      const { cx, cy, scale } = getTransform();
+      return { x: (px - cx) / scale, y: -(py - cy) / scale };
+    }
+
+    function loadDemoCurve(index: number) {
+      genIdx = ((index % GENERATORS.length) + GENERATORS.length) % GENERATORS.length;
+      const g = GENERATORS[genIdx]();
+      curveName = g.name;
+      history = buildHistory(g.pts);
+      currentIter = 0;
+      demoStage = 'hold-start';
+      stageTimer = 0;
+      syncUI();
+      draw();
+    }
+
+    function syncUI() {
+      if (mode === 'demo') {
+        modeBtn!.textContent = 'Switch to Manual';
+        nextBtn!.hidden = false;
+        playBtn!.hidden = false;
+        playBtn!.textContent = demoPlaying ? 'Pause' : 'Play';
+        undoBtn!.hidden = true;
+        smoothBtn!.hidden = true;
+        wrap!.style.cursor = 'default';
+        slider!.disabled = false;
+        slider!.value = String(currentIter);
+        if (iterVal) iterVal.textContent = `${currentIter} / ${MAX_ITER}`;
+        if (badge) {
+          badge.dataset.active = 'false';
+          badge.textContent = demoPlaying ? 'Demo mode' : 'Demo paused';
+        }
+        if (readout) {
+          readout.textContent = `${curveName} — Iteration ${currentIter} / ${MAX_ITER}`;
+        }
+      } else {
+        modeBtn!.textContent = 'Switch to Demo';
+        nextBtn!.hidden = true;
+        playBtn!.hidden = true;
+        undoBtn!.hidden = manualStage !== 'drawing';
+        undoBtn!.disabled = manualPts.length === 0;
+        smoothBtn!.hidden = false;
+
+        if (manualStage === 'drawing') {
+          smoothBtn!.textContent = 'Smooth';
+          smoothBtn!.disabled = manualPts.length < 3;
+          slider!.disabled = true;
+          slider!.value = '0';
+          if (iterVal) iterVal.textContent = `0 / ${MAX_ITER}`;
+          wrap!.style.cursor = 'crosshair';
+          if (badge) {
+            badge.dataset.active = 'true';
+            badge.textContent = 'Manual — click to place points';
+          }
+          if (readout) {
+            readout.textContent =
+              manualPts.length < 3
+                ? `Click canvas to place points (${manualPts.length} placed — need at least 3)`
+                : `${manualPts.length} points placed — click Smooth to filter`;
+          }
+        } else if (manualStage === 'animating') {
+          smoothBtn!.textContent = 'Reset';
+          smoothBtn!.disabled = false;
+          slider!.disabled = true;
+          slider!.value = String(currentIter);
+          if (iterVal) iterVal.textContent = `${currentIter} / ${MAX_ITER}`;
+          wrap!.style.cursor = 'default';
+          if (badge) {
+            badge.dataset.active = 'true';
+            badge.textContent = 'Smoothing…';
+          }
+          if (readout) {
+            readout.textContent = `Manual curve (${manualPts.length} pts) — Iteration ${currentIter} / ${MAX_ITER}`;
+          }
+        } else {
+          smoothBtn!.textContent = 'Reset';
+          smoothBtn!.disabled = false;
+          slider!.disabled = false;
+          slider!.value = String(currentIter);
+          if (iterVal) iterVal.textContent = `${currentIter} / ${MAX_ITER}`;
+          wrap!.style.cursor = 'default';
+          if (badge) {
+            badge.dataset.active = 'true';
+            badge.textContent = 'Manual — scrub slider to inspect';
+          }
+          if (readout) {
+            readout.textContent = `Manual curve (${manualPts.length} pts) — Iteration ${currentIter} / ${MAX_ITER}`;
+          }
+        }
+      }
+    }
+
+    function resize() {
+      const rect = wrap!.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * dpr);
+      canvas!.height = Math.round(height * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function draw() {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      const pal = isLight
+        ? {
+            bg: '#ffffff',
+            grid: 'rgba(15, 23, 42, 0.08)',
+            axis: 'rgba(15, 23, 42, 0.28)',
+            ghost: 'rgba(100, 116, 139, 0.36)',
+            blue: '#0284c7',
+            red: '#dc2626',
+            preview: 'rgba(2, 132, 199, 0.4)',
+            hint: '#64748b',
+            pillBg: 'rgba(241, 245, 249, 0.9)',
+            pillText: '#0f172a',
+          }
+        : {
+            bg: '#0d1526',
+            grid: 'rgba(148, 163, 184, 0.1)',
+            axis: 'rgba(203, 213, 225, 0.3)',
+            ghost: 'rgba(148, 163, 184, 0.32)',
+            blue: '#38bdf8',
+            red: '#f87171',
+            preview: 'rgba(56, 189, 248, 0.45)',
+            hint: '#94a3b8',
+            pillBg: 'rgba(15, 23, 42, 0.82)',
+            pillText: '#f1f5f9',
+          };
+
+      ctx!.fillStyle = pal.bg;
+      ctx!.fillRect(0, 0, width, height);
+
+      const { cx, cy, scale } = getTransform();
+      const step = scale * 0.2;
+
+      // Graph-paper grid (matching spin-demo.gif / noise-demo.gif)
+      ctx!.strokeStyle = pal.grid;
+      ctx!.lineWidth = 1;
+      for (let gx = cx % step; gx < width; gx += step) {
+        ctx!.beginPath();
+        ctx!.moveTo(gx, 0);
+        ctx!.lineTo(gx, height);
+        ctx!.stroke();
+      }
+      for (let gy = cy % step; gy < height; gy += step) {
+        ctx!.beginPath();
+        ctx!.moveTo(0, gy);
+        ctx!.lineTo(width, gy);
+        ctx!.stroke();
+      }
+
+      // Center axes
+      ctx!.strokeStyle = pal.axis;
+      ctx!.lineWidth = 1.25;
+      ctx!.beginPath();
+      ctx!.moveTo(0, cy);
+      ctx!.lineTo(width, cy);
+      ctx!.moveTo(cx, 0);
+      ctx!.lineTo(cx, height);
+      ctx!.stroke();
+
+      const origPts = mode === 'demo' ? history[0] : manualPts;
+      const activePts =
+        mode === 'demo'
+          ? history[currentIter]
+          : manualStage === 'drawing'
+            ? manualPts
+            : history[currentIter];
+
+      // Ghost of original unsmoothed polyline (iteration 0)
+      if (origPts && origPts.length >= 2 && (mode === 'demo' ? currentIter > 0 : manualStage !== 'drawing' && currentIter > 0)) {
+        ctx!.save();
+        ctx!.strokeStyle = pal.ghost;
+        ctx!.lineWidth = 1.35;
+        ctx!.setLineDash([4, 4]);
+        ctx!.beginPath();
+        for (let i = 0; i < origPts.length; i++) {
+          const p = toCanvas(origPts[i]);
+          if (i === 0) ctx!.moveTo(p.x, p.y);
+          else ctx!.lineTo(p.x, p.y);
+        }
+        ctx!.stroke();
+        ctx!.restore();
+      }
+
+      // Alternating blue / red segments (matching post description)
+      if (activePts && activePts.length >= 2) {
+        ctx!.lineWidth = 2.4;
+        ctx!.lineCap = 'round';
+        ctx!.lineJoin = 'round';
+        for (let i = 0; i < activePts.length - 1; i++) {
+          const a = toCanvas(activePts[i]);
+          const b = toCanvas(activePts[i + 1]);
+          ctx!.strokeStyle = i % 2 === 0 ? pal.blue : pal.red;
+          ctx!.beginPath();
+          ctx!.moveTo(a.x, a.y);
+          ctx!.lineTo(b.x, b.y);
+          ctx!.stroke();
+        }
+      }
+
+      // Vertex dots
+      if (activePts && activePts.length > 0) {
+        const dotR = mode === 'manual' && manualStage === 'drawing' ? 4.2 : 2.6;
+        for (let i = 0; i < activePts.length; i++) {
+          const p = toCanvas(activePts[i]);
+          ctx!.fillStyle = i % 2 === 0 ? pal.blue : pal.red;
+          ctx!.beginPath();
+          ctx!.arc(p.x, p.y, dotR, 0, Math.PI * 2);
+          ctx!.fill();
+        }
+      }
+
+      // Manual drawing preview segment + empty-state prompt
+      if (mode === 'manual' && manualStage === 'drawing') {
+        if (manualPts.length > 0 && hoverNorm) {
+          const last = toCanvas(manualPts[manualPts.length - 1]);
+          const cur = toCanvas(hoverNorm);
+          ctx!.save();
+          ctx!.strokeStyle = pal.preview;
+          ctx!.lineWidth = 1.6;
+          ctx!.setLineDash([5, 5]);
+          ctx!.beginPath();
+          ctx!.moveTo(last.x, last.y);
+          ctx!.lineTo(cur.x, cur.y);
+          ctx!.stroke();
+          ctx!.restore();
+        }
+        if (manualPts.length === 0) {
+          ctx!.fillStyle = pal.hint;
+          ctx!.font = '500 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+          ctx!.textAlign = 'center';
+          ctx!.textBaseline = 'middle';
+          ctx!.fillText('Click anywhere on the grid to place points one at a time', width * 0.5, height * 0.5 - 18);
+        }
+      }
+
+      // Top-left status badge inside canvas ("Filtered N times")
+      const labelText =
+        mode === 'manual' && manualStage === 'drawing'
+          ? `Points: ${manualPts.length}`
+          : `Filtered ${currentIter} ${currentIter === 1 ? 'time' : 'times'}`;
+      ctx!.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      const tw = ctx!.measureText(labelText).width;
+      ctx!.fillStyle = pal.pillBg;
+      ctx!.beginPath();
+      ctx!.roundRect(12, 12, tw + 18, 24, 6);
+      ctx!.fill();
+      ctx!.fillStyle = pal.pillText;
+      ctx!.textAlign = 'left';
+      ctx!.textBaseline = 'middle';
+      ctx!.fillText(labelText, 21, 24);
+    }
+
+    // Event handlers
+    modeBtn.addEventListener('click', () => {
+      if (mode === 'demo') {
+        mode = 'manual';
+        manualStage = 'drawing';
+        manualPts = [];
+        history = [];
+        currentIter = 0;
+        hoverNorm = null;
+      } else {
+        mode = 'demo';
+        demoPlaying = true;
+        loadDemoCurve(genIdx);
+        return;
+      }
+      syncUI();
+      draw();
+    });
+
+    nextBtn.addEventListener('click', () => {
+      if (mode !== 'demo') return;
+      loadDemoCurve(genIdx + 1);
+    });
+
+    playBtn.addEventListener('click', () => {
+      if (mode !== 'demo') return;
+      demoPlaying = !demoPlaying;
+      syncUI();
+    });
+
+    undoBtn.addEventListener('click', () => {
+      if (mode !== 'manual' || manualStage !== 'drawing' || manualPts.length === 0) return;
+      manualPts.pop();
+      syncUI();
+      draw();
+    });
+
+    smoothBtn.addEventListener('click', () => {
+      if (mode !== 'manual') return;
+      if (manualStage === 'drawing') {
+        if (manualPts.length < 3) return;
+        history = buildHistory(manualPts);
+        currentIter = 0;
+        manualStage = 'animating';
+        manualAnimTimer = 0;
+        hoverNorm = null;
+        syncUI();
+        draw();
+      } else {
+        // Reset to draw a new curve
+        manualStage = 'drawing';
+        manualPts = [];
+        history = [];
+        currentIter = 0;
+        hoverNorm = null;
+        syncUI();
+        draw();
+      }
+    });
+
+    slider.addEventListener('input', () => {
+      const val = parseInt(slider!.value, 10);
+      if (Number.isNaN(val)) return;
+      currentIter = Math.max(0, Math.min(MAX_ITER, val));
+      if (mode === 'demo') {
+        demoPlaying = false;
+      }
+      syncUI();
+      draw();
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (mode !== 'manual' || manualStage !== 'drawing') return;
+      const rect = canvas!.getBoundingClientRect();
+      const pt = toNorm(e.clientX - rect.left, e.clientY - rect.top);
+      manualPts.push(pt);
+      syncUI();
+      draw();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || mode !== 'manual' || manualStage !== 'drawing') return;
+      const rect = canvas!.getBoundingClientRect();
+      hoverNorm = toNorm(e.clientX - rect.left, e.clientY - rect.top);
+      draw();
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      if (hoverNorm) {
+        hoverNorm = null;
+        draw();
+      }
+    });
+
+    // Step duration helper: slightly slower on early iterations (0 -> 4) so
+    // dramatic initial smoothing and 1-step zig-zag flattening are easy to see
+    function stepDuration(iter: number): number {
+      if (iter === 0) return 0.34;
+      if (iter < 4) return 0.2;
+      return 0.085;
+    }
+
+    let rafId = 0;
+    let lastTs = 0;
+    let visible = true;
+
+    function loop(ts: number) {
+      if (!visible) {
+        rafId = 0;
+        return;
+      }
+      if (lastTs === 0) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+
+      if (mode === 'demo' && demoPlaying) {
+        stageTimer += dt;
+        if (demoStage === 'hold-start') {
+          if (stageTimer >= 1.35) {
+            demoStage = 'smoothing';
+            stageTimer = 0;
+          }
+        } else if (demoStage === 'smoothing') {
+          const dur = stepDuration(currentIter);
+          if (stageTimer >= dur) {
+            stageTimer -= dur;
+            currentIter += 1;
+            if (currentIter >= MAX_ITER) {
+              currentIter = MAX_ITER;
+              demoStage = 'hold-end';
+              stageTimer = 0;
+            }
+            syncUI();
+            draw();
+          }
+        } else if (demoStage === 'hold-end') {
+          if (stageTimer >= 2.2) {
+            loadDemoCurve(genIdx + 1);
+          }
+        }
+      } else if (mode === 'manual' && manualStage === 'animating') {
+        manualAnimTimer += dt;
+        const dur = stepDuration(currentIter);
+        if (manualAnimTimer >= dur) {
+          manualAnimTimer -= dur;
+          currentIter += 1;
+          if (currentIter >= MAX_ITER) {
+            currentIter = MAX_ITER;
+            manualStage = 'done';
+          }
+          syncUI();
+          draw();
+        }
+      }
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+        if (visible && !rafId) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(root);
+
+    const mo = new MutationObserver(draw);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    loadDemoCurve(0);
+    resize();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-ps-demo]').forEach(initPointSmoothingDemo);
+</script>
