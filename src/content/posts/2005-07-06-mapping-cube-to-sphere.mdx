@@ -8,6 +8,8 @@ tags:
   - mappings
 ---
 
+import CubeToSphereDemo from '../../components/demos/CubeToSphereDemo.astro';
+
 After the [last post](/math/posts/2005-07-05-mapping-square-to-circle/), I got to thinking about how to come up with a mapping from the cube
 
 $$
@@ -66,14 +68,6 @@ $$
 
 Trying this out yields some pretty nice results. This is the cube and its mapping onto the unit sphere. The thick lines are lines where at least two of the components are $-1$ or $+1$.
 
-<figure>
-  <img src="/math/images/mapping-cube-to-sphere/cubesphere.gif" alt="Cube grid mapped onto the unit sphere" />
-</figure>
-
-And here's another view from inside the sphere:
-
-<figure>
-  <img src="/math/images/mapping-cube-to-sphere/sphere-inside.jpg" alt="View from inside the mapped unit sphere" />
-</figure>
+<CubeToSphereDemo />
 
 Sorry this post is a little light on justification. I might try to explain this by looking at the level curves defined by constant $x$, $y$, and $z$, but I'll save that for another day (maybe).

@@ -1,0 +1,760 @@
+---
+---
+
+<div class="demo-card demo-orbit-card" data-c2s-demo>
+  <div class="demo-header">
+    <span class="demo-title">3D Mapping: Cube [-1, 1]&sup3; &rarr; Unit Sphere</span>
+    <span class="demo-badge" data-c2s-badge data-active="false">
+      Drag to orbit 3D view
+    </span>
+  </div>
+
+  <div
+    class="demo-canvas-wrap demo-canvas-orbit"
+    style="aspect-ratio: 16 / 9.5; min-height: 270px; max-height: 460px;"
+    data-c2s-wrap
+  >
+    <canvas
+      data-c2s-canvas
+      aria-label="Interactive 3D wireframe demonstration of mapping a cube to a unit sphere with sweeping plane and concentric cube slices"
+    ></canvas>
+  </div>
+
+  <div class="demo-controls" style="grid-template-columns: 1fr auto; gap: 0.75rem;">
+    <div style="color: var(--text-muted); font-size: 0.84rem;">
+      Thick edges mark lines where at least two coordinates equal &minus;1 or +1.
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <button type="button" class="nav-pill" data-c2s-reset>Reset view</button>
+      <button type="button" class="nav-pill" data-c2s-play>Pause</button>
+    </div>
+  </div>
+
+  <div class="demo-readout">
+    <code data-c2s-readout>Constant x = -1.00</code>
+    <span class="demo-legend">
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: #f59e0b;"></span>
+        Constant x
+      </span>
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: #38bdf8;"></span>
+        Constant y
+      </span>
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: #f472b6;"></span>
+        Constant z
+      </span>
+      <span class="demo-legend-item">
+        <span class="demo-swatch" style="background: #34d399;"></span>
+        Concentric cube
+      </span>
+    </span>
+  </div>
+</div>
+
+<script>
+  type Vec3 = [number, number, number];
+
+  function mapCubeToSphere(x: number, y: number, z: number): Vec3 {
+    const x2 = x * x;
+    const y2 = y * y;
+    const z2 = z * z;
+    return [
+      x * Math.sqrt(Math.max(0, 1 - y2 * 0.5 - z2 * 0.5 + (y2 * z2) / 3)),
+      y * Math.sqrt(Math.max(0, 1 - z2 * 0.5 - x2 * 0.5 + (z2 * x2) / 3)),
+      z * Math.sqrt(Math.max(0, 1 - x2 * 0.5 - y2 * 0.5 + (x2 * y2) / 3)),
+    ];
+  }
+
+  interface LinePrim {
+    kind: 'line';
+    depth: number;
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+    color: string;
+    alpha: number;
+    width: number;
+  }
+
+  interface QuadPrim {
+    kind: 'quad';
+    depth: number;
+    pts: [number, number][];
+    fill: string;
+    fillAlpha: number;
+    stroke?: string;
+    strokeAlpha?: number;
+    strokeWidth?: number;
+  }
+
+  type Prim = LinePrim | QuadPrim;
+
+  interface BaseSegment {
+    a: Vec3;
+    b: Vec3;
+    thick: boolean;
+  }
+
+  // Build static world-space wireframe segments for the cube (centered at -OFFSET) and sphere (+OFFSET)
+  const OFFSET = 1.65;
+
+  function buildBaseGeometry(): BaseSegment[] {
+    const segs: BaseSegment[] = [];
+    const N = 6; // subdivisions per face (5 interior lines per axis)
+    const cubeSegsPerLine = 3;
+    const sphereSegsPerLine = 10;
+    const sphereSegsPerEdge = 14;
+
+    const addPolyline = (
+      fn: (t: number) => Vec3,
+      steps: number,
+      shiftX: number,
+      thick: boolean
+    ) => {
+      let prev = fn(-1);
+      prev = [prev[0] + shiftX, prev[1], prev[2]];
+      for (let s = 1; s <= steps; s++) {
+        const t = -1 + (2 * s) / steps;
+        const raw = fn(t);
+        const cur: Vec3 = [raw[0] + shiftX, raw[1], raw[2]];
+        segs.push({ a: prev, b: cur, thick });
+        prev = cur;
+      }
+    };
+
+    // 12 thick edges (where two coordinates are -1 or +1)
+    for (const s1 of [-1, 1]) {
+      for (const s2 of [-1, 1]) {
+        // Varying x
+        addPolyline((t) => [t, s1, s2], cubeSegsPerLine, -OFFSET, true);
+        addPolyline((t) => mapCubeToSphere(t, s1, s2), sphereSegsPerEdge, OFFSET, true);
+        // Varying y
+        addPolyline((t) => [s1, t, s2], cubeSegsPerLine, -OFFSET, true);
+        addPolyline((t) => mapCubeToSphere(s1, t, s2), sphereSegsPerEdge, OFFSET, true);
+        // Varying z
+        addPolyline((t) => [s1, s2, t], cubeSegsPerLine, -OFFSET, true);
+        addPolyline((t) => mapCubeToSphere(s1, s2, t), sphereSegsPerEdge, OFFSET, true);
+      }
+    }
+
+    // Interior grid lines on all 6 faces (one coordinate is ±1, one is interior grid value)
+    for (const faceSign of [-1, 1]) {
+      for (let i = 1; i < N; i++) {
+        const c = -1 + (2 * i) / N;
+        // x = ±1 faces
+        addPolyline((t) => [faceSign, c, t], cubeSegsPerLine, -OFFSET, false);
+        addPolyline((t) => mapCubeToSphere(faceSign, c, t), sphereSegsPerLine, OFFSET, false);
+        addPolyline((t) => [faceSign, t, c], cubeSegsPerLine, -OFFSET, false);
+        addPolyline((t) => mapCubeToSphere(faceSign, t, c), sphereSegsPerLine, OFFSET, false);
+
+        // y = ±1 faces
+        addPolyline((t) => [c, faceSign, t], cubeSegsPerLine, -OFFSET, false);
+        addPolyline((t) => mapCubeToSphere(c, faceSign, t), sphereSegsPerLine, OFFSET, false);
+        addPolyline((t) => [t, faceSign, c], cubeSegsPerLine, -OFFSET, false);
+        addPolyline((t) => mapCubeToSphere(t, faceSign, c), sphereSegsPerLine, OFFSET, false);
+
+        // z = ±1 faces
+        addPolyline((t) => [c, t, faceSign], cubeSegsPerLine, -OFFSET, false);
+        addPolyline((t) => mapCubeToSphere(c, t, faceSign), sphereSegsPerLine, OFFSET, false);
+        addPolyline((t) => [t, c, faceSign], cubeSegsPerLine, -OFFSET, false);
+        addPolyline((t) => mapCubeToSphere(t, c, faceSign), sphereSegsPerLine, OFFSET, false);
+      }
+    }
+
+    return segs;
+  }
+
+  const BASE_SEGS = buildBaseGeometry();
+
+  function initCubeToSphereDemo(root: HTMLElement) {
+    const wrap = root.querySelector<HTMLElement>('[data-c2s-wrap]');
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-c2s-canvas]');
+    const badge = root.querySelector<HTMLElement>('[data-c2s-badge]');
+    const readout = root.querySelector<HTMLElement>('[data-c2s-readout]');
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-c2s-play]');
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-c2s-reset]');
+
+    if (!wrap || !canvas || !playBtn || !resetBtn) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 720;
+    let height = 420;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const DEFAULT_YAW = -0.44;
+    const DEFAULT_PITCH = 0.34;
+    let yaw = DEFAULT_YAW;
+    let pitch = DEFAULT_PITCH;
+
+    let playing = true;
+    let elapsed = 0;
+
+    let dragging = false;
+    let activePointerId = -1;
+    let lastX = 0;
+    let lastY = 0;
+
+    function resize() {
+      const rect = wrap!.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * dpr);
+      canvas!.height = Math.round(height * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function syncUI() {
+      playBtn!.textContent = playing ? 'Pause' : 'Play';
+      if (badge) {
+        if (dragging) {
+          badge.dataset.active = 'true';
+          badge.textContent = 'Orbiting 3D view';
+        } else {
+          badge.dataset.active = 'false';
+          badge.textContent = 'Drag to orbit 3D view';
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragging = true;
+      activePointerId = e.pointerId;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas!.setPointerCapture(e.pointerId);
+      syncUI();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging || e.pointerId !== activePointerId) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      yaw -= dx * 0.008;
+      pitch = Math.max(-1.42, Math.min(1.42, pitch + dy * 0.008));
+      draw();
+    });
+
+    const endDrag = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== activePointerId) return;
+      dragging = false;
+      activePointerId = -1;
+      try {
+        canvas!.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if capture already released
+      }
+      syncUI();
+    };
+
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    playBtn.addEventListener('click', () => {
+      playing = !playing;
+      syncUI();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      yaw = DEFAULT_YAW;
+      pitch = DEFAULT_PITCH;
+      draw();
+    });
+
+    function getPhaseState():
+      | { kind: 'x' | 'y' | 'z'; val: number }
+      | { kind: 'cube'; val: number } {
+      const phaseDur = 4.6;
+      const period = phaseDur * 4;
+      const t = ((elapsed % period) + period) % period;
+      if (t < phaseDur) {
+        const u = t / phaseDur;
+        return { kind: 'x', val: -Math.cos(u * Math.PI) };
+      }
+      if (t < phaseDur * 2) {
+        const u = (t - phaseDur) / phaseDur;
+        return { kind: 'y', val: -Math.cos(u * Math.PI) };
+      }
+      if (t < phaseDur * 3) {
+        const u = (t - phaseDur * 2) / phaseDur;
+        return { kind: 'z', val: -Math.cos(u * Math.PI) };
+      }
+      const u = (t - phaseDur * 3) / phaseDur;
+      // Full cube (1.0) -> center (0.14) -> full cube (1.0)
+      const val = 0.14 + 0.86 * (0.5 + 0.5 * Math.cos(u * 2 * Math.PI));
+      return { kind: 'cube', val };
+    }
+
+    function draw() {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      const pal = isLight
+        ? {
+            bg: '#ffffff',
+            floor: 'rgba(15, 23, 42, 0.07)',
+            wireThin: 'rgb(2, 132, 199)',
+            wireThick: 'rgb(15, 23, 42)',
+            label: '#475569',
+            xColor: '#d97706',
+            xFill: '217, 119, 6',
+            yColor: '#0284c7',
+            yFill: '2, 132, 199',
+            zColor: '#db2777',
+            zFill: '219, 39, 119',
+            cColor: '#059669',
+            cFill: '5, 150, 105',
+          }
+        : {
+            bg: '#0d1526',
+            floor: 'rgba(148, 163, 184, 0.09)',
+            wireThin: 'rgb(56, 189, 248)',
+            wireThick: 'rgb(148, 230, 186)',
+            label: '#94a3b8',
+            xColor: '#fbbf24',
+            xFill: '251, 191, 36',
+            yColor: '#38bdf8',
+            yFill: '56, 189, 248',
+            zColor: '#f472b6',
+            zFill: '244, 114, 182',
+            cColor: '#34d399',
+            cFill: '52, 211, 153',
+          };
+
+      ctx!.fillStyle = pal.bg;
+      ctx!.fillRect(0, 0, width, height);
+
+      // Camera basis orbiting the origin (midpoint between cube and sphere)
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+      const cy = Math.cos(yaw);
+      const sy = Math.sin(yaw);
+
+      // Fit both shapes comfortably across wide and narrow viewports
+      const camDist = 6.9;
+      const camX = camDist * cp * sy;
+      const camY = camDist * sp;
+      const camZ = camDist * cp * cy;
+
+      // Forward unit vector (from camera toward origin)
+      const fx = -cp * sy;
+      const fy = -sp;
+      const fz = -cp * cy;
+
+      // Right unit vector = normalize(cross(forward, worldUp(0, 1, 0)))
+      const rx = cy;
+      const ry = 0;
+      const rz = -sy;
+
+      // Camera Up unit vector = cross(right, forward)
+      const ux = -sp * sy;
+      const uy = cp;
+      const uz = -sp * cy;
+
+      const focal = Math.min(width * 0.96, height * 1.62);
+      const cx = width * 0.5;
+      const cyScreen = height * 0.52;
+
+      const project = (p: Vec3): { x: number; y: number; z: number } | null => {
+        const dx = p[0] - camX;
+        const dy = p[1] - camY;
+        const dz = p[2] - camZ;
+        const zCam = dx * fx + dy * fy + dz * fz;
+        if (zCam <= 0.35) return null;
+        const xCam = dx * rx + dy * ry + dz * rz;
+        const yCam = dx * ux + dy * uy + dz * uz;
+        const s = focal / zCam;
+        return { x: cx + xCam * s, y: cyScreen - yCam * s, z: zCam };
+      };
+
+      // Subtle reference floor grid below the shapes
+      const floorY = -1.32;
+      ctx!.strokeStyle = pal.floor;
+      ctx!.lineWidth = 1;
+      for (let g = -4; g <= 4; g++) {
+        const a1 = project([g * 0.85, floorY, -2.55]);
+        const b1 = project([g * 0.85, floorY, 2.55]);
+        if (a1 && b1) {
+          ctx!.beginPath();
+          ctx!.moveTo(a1.x, a1.y);
+          ctx!.lineTo(b1.x, b1.y);
+          ctx!.stroke();
+        }
+      }
+      for (let g = -3; g <= 3; g++) {
+        const a2 = project([-3.4, floorY, g * 0.85]);
+        const b2 = project([3.4, floorY, g * 0.85]);
+        if (a2 && b2) {
+          ctx!.beginPath();
+          ctx!.moveTo(a2.x, a2.y);
+          ctx!.lineTo(b2.x, b2.y);
+          ctx!.stroke();
+        }
+      }
+
+      const prims: Prim[] = [];
+
+      // Depth range for subtle atmospheric depth cueing
+      const zMin = camDist - 3.2;
+      const zMax = camDist + 3.2;
+      const depthFactor = (z: number) =>
+        Math.max(0, Math.min(1, 1 - (z - zMin) / (zMax - zMin)));
+
+      // 1. Add base wireframe cube & sphere segments
+      for (let i = 0; i < BASE_SEGS.length; i++) {
+        const seg = BASE_SEGS[i];
+        const pa = project(seg.a);
+        const pb = project(seg.b);
+        if (!pa || !pb) continue;
+        const depth = (pa.z + pb.z) * 0.5;
+        const df = depthFactor(depth);
+        if (seg.thick) {
+          prims.push({
+            kind: 'line',
+            depth,
+            x0: pa.x,
+            y0: pa.y,
+            x1: pb.x,
+            y1: pb.y,
+            color: pal.wireThick,
+            alpha: isLight ? 0.25 + 0.6 * df : 0.28 + 0.65 * df,
+            width: 1.55 + 0.9 * df,
+          });
+        } else {
+          prims.push({
+            kind: 'line',
+            depth,
+            x0: pa.x,
+            y0: pa.y,
+            x1: pb.x,
+            y1: pb.y,
+            color: pal.wireThin,
+            alpha: isLight ? 0.1 + 0.22 * df : 0.09 + 0.22 * df,
+            width: 0.95,
+          });
+        }
+      }
+
+      // Helper to push a parametric quad surface patch (u, v in [-1, 1])
+      const addPatch = (
+        evalPt: (u: number, v: number) => Vec3,
+        steps: number,
+        shiftX: number,
+        fillRgb: string,
+        strokeColor: string,
+        baseAlpha: number,
+        gridStrokeAlpha: number,
+        borderWidth: number
+      ) => {
+        // Precompute grid points
+        const grid: ({ x: number; y: number; z: number } | null)[][] = [];
+        const worldGrid: Vec3[][] = [];
+        for (let i = 0; i <= steps; i++) {
+          const u = -1 + (2 * i) / steps;
+          const row: ({ x: number; y: number; z: number } | null)[] = [];
+          const wRow: Vec3[] = [];
+          for (let j = 0; j <= steps; j++) {
+            const v = -1 + (2 * j) / steps;
+            const raw = evalPt(u, v);
+            const wp: Vec3 = [raw[0] + shiftX, raw[1], raw[2]];
+            wRow.push(wp);
+            row.push(project(wp));
+          }
+          worldGrid.push(wRow);
+          grid.push(row);
+        }
+
+        // Quads with subtle view-angle shading
+        for (let i = 0; i < steps; i++) {
+          for (let j = 0; j < steps; j++) {
+            const p00 = grid[i][j];
+            const p10 = grid[i + 1][j];
+            const p11 = grid[i + 1][j + 1];
+            const p01 = grid[i][j + 1];
+            if (!p00 || !p10 || !p11 || !p01) continue;
+
+            const w00 = worldGrid[i][j];
+            const w10 = worldGrid[i + 1][j];
+            const w01 = worldGrid[i][j + 1];
+            // Surface normal for subtle shading
+            const e1x = w10[0] - w00[0];
+            const e1y = w10[1] - w00[1];
+            const e1z = w10[2] - w00[2];
+            const e2x = w01[0] - w00[0];
+            const e2y = w01[1] - w00[1];
+            const e2z = w01[2] - w00[2];
+            let nx = e1y * e2z - e1z * e2y;
+            let ny = e1z * e2x - e1x * e2z;
+            let nz = e1x * e2y - e1y * e2x;
+            const nLen = Math.hypot(nx, ny, nz) || 1;
+            nx /= nLen;
+            ny /= nLen;
+            nz /= nLen;
+
+            // Facing ratio against view direction
+            const ndotv = Math.abs(nx * fx + ny * fy + nz * fz);
+            const depth = (p00.z + p10.z + p11.z + p01.z) * 0.25;
+            const shadeAlpha = baseAlpha * (0.65 + 0.55 * (1 - ndotv * 0.45));
+
+            prims.push({
+              kind: 'quad',
+              depth,
+              pts: [
+                [p00.x, p00.y],
+                [p10.x, p10.y],
+                [p11.x, p11.y],
+                [p01.x, p01.y],
+              ],
+              fill: `rgb(${fillRgb})`,
+              fillAlpha: shadeAlpha,
+              stroke: strokeColor,
+              strokeAlpha: gridStrokeAlpha,
+              strokeWidth: 0.75,
+            });
+          }
+        }
+
+        // Crisp outer boundary of the patch
+        const addBorderEdge = (
+          a: { x: number; y: number; z: number } | null,
+          b: { x: number; y: number; z: number } | null
+        ) => {
+          if (!a || !b) return;
+          prims.push({
+            kind: 'line',
+            depth: (a.z + b.z) * 0.5 - 0.02,
+            x0: a.x,
+            y0: a.y,
+            x1: b.x,
+            y1: b.y,
+            color: strokeColor,
+            alpha: 0.96,
+            width: borderWidth,
+          });
+        };
+
+        for (let k = 0; k < steps; k++) {
+          addBorderEdge(grid[0][k], grid[0][k + 1]);
+          addBorderEdge(grid[steps][k], grid[steps][k + 1]);
+          addBorderEdge(grid[k][0], grid[k + 1][0]);
+          addBorderEdge(grid[k][steps], grid[k + 1][steps]);
+        }
+      };
+
+      // 2. Add active sweeping slice geometry
+      const st = getPhaseState();
+      if (st.kind === 'x') {
+        const x = st.val;
+        addPatch(
+          (u, v) => [x, u, v],
+          5,
+          -OFFSET,
+          pal.xFill,
+          pal.xColor,
+          isLight ? 0.22 : 0.24,
+          0.35,
+          2.2
+        );
+        addPatch(
+          (u, v) => mapCubeToSphere(x, u, v),
+          8,
+          OFFSET,
+          pal.xFill,
+          pal.xColor,
+          isLight ? 0.26 : 0.28,
+          0.4,
+          2.3
+        );
+        if (readout) {
+          readout.textContent = `Constant x = ${x.toFixed(2)}  (yellow plane → curved slice)`;
+        }
+      } else if (st.kind === 'y') {
+        const y = st.val;
+        addPatch(
+          (u, v) => [u, y, v],
+          5,
+          -OFFSET,
+          pal.yFill,
+          pal.yColor,
+          isLight ? 0.22 : 0.24,
+          0.35,
+          2.2
+        );
+        addPatch(
+          (u, v) => mapCubeToSphere(u, y, v),
+          8,
+          OFFSET,
+          pal.yFill,
+          pal.yColor,
+          isLight ? 0.26 : 0.28,
+          0.4,
+          2.3
+        );
+        if (readout) {
+          readout.textContent = `Constant y = ${y.toFixed(2)}  (blue plane → curved slice)`;
+        }
+      } else if (st.kind === 'z') {
+        const z = st.val;
+        addPatch(
+          (u, v) => [u, v, z],
+          5,
+          -OFFSET,
+          pal.zFill,
+          pal.zColor,
+          isLight ? 0.22 : 0.24,
+          0.35,
+          2.2
+        );
+        addPatch(
+          (u, v) => mapCubeToSphere(u, v, z),
+          8,
+          OFFSET,
+          pal.zFill,
+          pal.zColor,
+          isLight ? 0.26 : 0.28,
+          0.4,
+          2.3
+        );
+        if (readout) {
+          readout.textContent = `Constant z = ${z.toFixed(2)}  (pink plane → curved slice)`;
+        }
+      } else {
+        const r = st.val;
+        const cubeSteps = 2;
+        const sphSteps = 5;
+        const faces: ((u: number, v: number) => Vec3)[] = [
+          (u, v) => [r, u * r, v * r],
+          (u, v) => [-r, u * r, v * r],
+          (u, v) => [u * r, r, v * r],
+          (u, v) => [u * r, -r, v * r],
+          (u, v) => [u * r, v * r, r],
+          (u, v) => [u * r, v * r, -r],
+        ];
+        for (const f of faces) {
+          addPatch(
+            f,
+            cubeSteps,
+            -OFFSET,
+            pal.cFill,
+            pal.cColor,
+            isLight ? 0.13 : 0.15,
+            0.22,
+            1.85
+          );
+          addPatch(
+            (u, v) => {
+              const p = f(u, v);
+              return mapCubeToSphere(p[0], p[1], p[2]);
+            },
+            sphSteps,
+            OFFSET,
+            pal.cFill,
+            pal.cColor,
+            isLight ? 0.15 : 0.17,
+            0.26,
+            1.95
+          );
+        }
+        if (readout) {
+          readout.textContent = `Concentric cube  max(|x|, |y|, |z|) = ${r.toFixed(2)}`;
+        }
+      }
+
+      // 3. Painter's sort back-to-front (largest camera depth first)
+      prims.sort((a, b) => b.depth - a.depth);
+
+      ctx!.lineCap = 'round';
+      ctx!.lineJoin = 'round';
+      for (let i = 0; i < prims.length; i++) {
+        const p = prims[i];
+        if (p.kind === 'line') {
+          ctx!.globalAlpha = p.alpha;
+          ctx!.strokeStyle = p.color;
+          ctx!.lineWidth = p.width;
+          ctx!.beginPath();
+          ctx!.moveTo(p.x0, p.y0);
+          ctx!.lineTo(p.x1, p.y1);
+          ctx!.stroke();
+        } else {
+          ctx!.beginPath();
+          ctx!.moveTo(p.pts[0][0], p.pts[0][1]);
+          ctx!.lineTo(p.pts[1][0], p.pts[1][1]);
+          ctx!.lineTo(p.pts[2][0], p.pts[2][1]);
+          ctx!.lineTo(p.pts[3][0], p.pts[3][1]);
+          ctx!.closePath();
+          ctx!.globalAlpha = p.fillAlpha;
+          ctx!.fillStyle = p.fill;
+          ctx!.fill();
+          if (p.stroke && p.strokeAlpha) {
+            ctx!.globalAlpha = p.strokeAlpha;
+            ctx!.strokeStyle = p.stroke;
+            ctx!.lineWidth = p.strokeWidth || 0.75;
+            ctx!.stroke();
+          }
+        }
+      }
+      ctx!.globalAlpha = 1;
+
+      // Floating labels projected cleanly beneath/above the cube and sphere
+      ctx!.font = '600 12px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+      ctx!.fillStyle = pal.label;
+      ctx!.textAlign = 'center';
+      ctx!.textBaseline = 'middle';
+      const cubeLbl = project([-OFFSET, 1.38, 0]);
+      const sphLbl = project([OFFSET, 1.38, 0]);
+      if (cubeLbl) ctx!.fillText('Cube  [-1, 1]³', cubeLbl.x, Math.max(16, cubeLbl.y));
+      if (sphLbl) ctx!.fillText('Mapped Unit Sphere', sphLbl.x, Math.max(16, sphLbl.y));
+    }
+
+    let rafId = 0;
+    let lastTs = 0;
+    let visible = true;
+
+    function loop(ts: number) {
+      if (!visible) {
+        rafId = 0;
+        return;
+      }
+      if (lastTs === 0) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+
+      if (playing) {
+        elapsed += dt;
+        draw();
+      }
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+        if (visible && !rafId) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(root);
+
+    const mo = new MutationObserver(draw);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    resize();
+    syncUI();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-c2s-demo]').forEach(initCubeToSphereDemo);
+</script>

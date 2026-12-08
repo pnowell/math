@@ -528,6 +528,22 @@ a:hover {
   height: 100%;
 }
 
+.demo-canvas-orbit {
+  cursor: grab;
+  touch-action: none;
+}
+
+.demo-canvas-orbit:active {
+  cursor: grabbing;
+}
+
+@media (max-width: 720px) {
+  .demo-orbit-card {
+    margin-left: 1.1rem;
+    margin-right: 1.1rem;
+  }
+}
+
 .demo-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
