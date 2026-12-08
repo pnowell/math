@@ -8,6 +8,8 @@ tags:
   - mappings
 ---
 
+import SquareToCircleDemo from '../../components/demos/SquareToCircleDemo.astro';
+
 I wanted to come up with a nice way to map all the points in the square
 
 $$
@@ -89,8 +91,6 @@ $$
 
 takes the square from $-1$ to $1$ on the $x$ and $y$ axes to the unit circle. Here's a demonstration of that mapping, which shows its effect on various grid lines.
 
-<figure>
-  <img src="/math/images/mapping-square-to-circle/slices.gif" alt="Demonstration of the elliptical grid mapping from a square to the unit circle" />
-</figure>
+<SquareToCircleDemo />
 
 I'd like to find a way to map a cube to the unit sphere. Hopefully I can get that ready for the [next post](/math/posts/2005-07-06-mapping-cube-to-sphere/).
